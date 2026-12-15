@@ -1,0 +1,52 @@
+# Declarative Automation Bundle for credit-lakehouse.
+# Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/settings
+bundle:
+  name: credit-lakehouse
+  databricks_cli_version: ">= 1.30.0"
+
+include:
+  - resources/*.yml
+
+artifacts:
+  credit_lakehouse:
+    type: whl
+    build: uv build --wheel
+    path: .
+    dynamic_version: true
+
+variables:
+  catalog:
+    description: Unity Catalog catalog of this environment (bronze/silver/gold schemas live here)
+  lakebase_project:
+    description: Lakebase project id (one per Free Edition account, shared by dev and prod)
+    default: credit-core
+  lakebase_branch:
+    description: Lakebase branch of this environment
+  lakebase_endpoint_id:
+    description: Read-write compute endpoint of the branch
+    default: primary
+  lakebase_database:
+    description: Postgres database inside the branch
+    default: databricks_postgres
+  lakebase_schema:
+    description: Postgres schema with the credit core tables
+    default: credit_core
+  seed:
+    description: Base seed of the generator (same seed, same numbers)
+    default: "42"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog: credit_dev
+      lakebase_branch: dev
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: credit_prod
+      lakebase_branch: production

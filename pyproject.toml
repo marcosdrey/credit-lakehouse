@@ -5,13 +5,9 @@ description = "Fictional credit core simulator and lakehouse on Databricks Free 
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = []
-
-[project.optional-dependencies]
-# Only needed where the generator talks to Lakebase (the Databricks job).
-lakebase = [
+dependencies = [
     "psycopg[binary]>=3.2",
-    "databricks-sdk>=0.70",
+    "databricks-sdk>=0.170",
 ]
 
 [project.scripts]

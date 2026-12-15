@@ -1,0 +1,30 @@
+name: Release (prod)
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-prod:
+    runs-on: ubuntu-latest
+    # The `prod` environment requires Marcos's manual approval.
+    environment: prod
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - uses: databricks/setup-cli@main
+      - name: Validate and deploy bundle to prod
+        run: |
+          databricks bundle validate -t prod
+          databricks bundle deploy -t prod

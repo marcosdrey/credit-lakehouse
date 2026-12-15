@@ -275,9 +275,7 @@ wheels = [
 name = "credit-lakehouse"
 version = "0.1.0"
 source = { editable = "." }
-
-[package.optional-dependencies]
-lakebase = [
+dependencies = [
     { name = "databricks-sdk" },
     { name = "psycopg", extra = ["binary"] },
 ]
@@ -290,10 +288,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "databricks-sdk", marker = "extra == 'lakebase'", specifier = ">=0.70" },
-    { name = "psycopg", extras = ["binary"], marker = "extra == 'lakebase'", specifier = ">=3.2" },
+    { name = "databricks-sdk", specifier = ">=0.170" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
 ]
-provides-extras = ["lakebase"]
 
 [package.metadata.requires-dev]
 dev = [
