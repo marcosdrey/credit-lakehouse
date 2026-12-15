@@ -10,7 +10,7 @@
 | 5. Semântica e consumo | não iniciada | — | — |
 
 ## Onde paramos
-Etapa 0: repositório criado com os arquivos base. Próximo: gerador (regras 1 a 6), bundle, Lakebase e CI/CD.
+Etapa 0: na branch `etapa-0/generator` (ainda sem PR) estão o gerador com as regras 1 a 6 (29 testes passando), o bundle dev/prod, o job do gerador, os workflows de CI/CD e o script de teste da Free Edition (`tools/probe/`). Aguardando o login do Marcos no Databricks para: rodar o probe (ADR 0002), criar o projeto do Lakebase, o service principal e os secrets, e abrir o primeiro PR.
 
 ## Pendências do Marcos
 - [ ] Atualizar a CLI do Databricks para 1.x: `winget upgrade Databricks.DatabricksCLI` (a v0.298 não tem `postgres_catalogs` no bundle)
