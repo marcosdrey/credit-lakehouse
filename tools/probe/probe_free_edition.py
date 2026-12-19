@@ -119,6 +119,7 @@ def _():
 
     w.tag_policies.create_tag_policy(TagPolicy(tag_key=TAG_KEY, description="probe"))
     cleanup.append(("tag_policy", TAG_KEY))
+    time.sleep(30)  # let the new governed tag propagate before using it in a policy
     sql(f"ALTER TABLE {FQ_SCHEMA}.clientes ALTER COLUMN renda SET TAGS ('{TAG_KEY}' = '')")
     sql(f"CREATE FUNCTION {FQ_SCHEMA}.mask_num(v DOUBLE) RETURN CAST(NULL AS DOUBLE)")
     sql(
@@ -181,7 +182,7 @@ def _():
                 resources=resources,
                 instructions=g.GenieAgentInstructions(
                     text_instruction=g.GenieAgentTextInstruction(
-                        id="1", content="Renda está em reais por mês."
+                        id=uuid.uuid4().hex, content="Renda está em reais por mês."
                     )
                 ),
             ),

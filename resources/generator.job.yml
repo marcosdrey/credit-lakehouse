@@ -9,6 +9,8 @@ resources:
           default: ${var.seed}
         - name: days
           default: "1"
+        - name: schema
+          default: ${var.lakebase_schema}
       tasks:
         - task_key: ddl
           environment_key: default
@@ -25,7 +27,7 @@ resources:
               - --database
               - ${var.lakebase_database}
               - --schema
-              - ${var.lakebase_schema}
+              - "{{job.parameters.schema}}"
 
         - task_key: simular
           depends_on:
@@ -44,7 +46,7 @@ resources:
               - --database
               - ${var.lakebase_database}
               - --schema
-              - ${var.lakebase_schema}
+              - "{{job.parameters.schema}}"
               - --seed
               - "{{job.parameters.seed}}"
               - --days
