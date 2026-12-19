@@ -36,20 +36,40 @@ See [`docs/status.md`](docs/status.md). Stage-by-stage study guides (in Portugue
 - Lakebase credit core and the generator with business rules 1 to 6 (profile, score, products, rate,
   approval, Price amortization table).
 
-## Running locally
+## Running it
+
+Prerequisites: `uv`, the Databricks CLI (>= 1.30), a Databricks Free Edition workspace and a CLI profile.
 
 ```bash
 uv sync
 uv run ruff check
-uv run pytest
+uv run pytest                       # unit tests, no workspace needed
 ```
 
-Deploying needs the Databricks CLI and a profile for your workspace:
+Provisioning a workspace from scratch takes two steps:
 
 ```bash
-databricks bundle validate -t dev
+# 1. Shared, one-of-a-kind infrastructure (idempotent): Lakebase project and branches,
+#    UC catalogs, grants for the CI service principal. See docs/adr/0004.
+DATABRICKS_CONFIG_PROFILE=<profile> uv run python tools/bootstrap.py --ci-sp-application-id <id>
+
+# 2. Everything else, per environment
 databricks bundle deploy -t dev
+databricks bundle run -t dev gerador
 ```
+
+Production is deployed only by the release workflow (tag `v*` + manual approval).
+
+## Delivery flow
+
+```mermaid
+flowchart LR
+    PR[Pull request] -->|CI: ruff, pytest, bundle validate| M[main]
+    M -->|CD: deploy dev + run generator| D[dev]
+    T[tag v*] -->|approval in GitHub environment prod| P[prod]
+```
+
+CI authenticates as a service principal with OAuth M2M (no personal tokens). See `docs/adr/0003`.
 
 ## License
 
