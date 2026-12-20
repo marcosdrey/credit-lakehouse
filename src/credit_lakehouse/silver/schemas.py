@@ -32,9 +32,21 @@ class TableSpec:
     def column_names(self) -> list[str]:
         return [c.name for c in self.columns]
 
-    def ddl(self) -> str:
-        """'col TYPE COMMENT '...', ...' as accepted by the ``schema`` argument."""
-        parts = [f"`{c.name}` {c.type} COMMENT '{_escape(c.comment)}'" for c in self.columns]
+    def ddl(self, masks: dict[str, str] | None = None) -> str:
+        """'col TYPE COMMENT '...', ...' as accepted by the ``schema`` argument.
+
+        ``masks`` maps a column to a mask function (``catalog.schema.function``) and adds
+        the ``MASK`` clause a pipeline table takes in its schema.
+        """
+        masks = masks or {}
+        unknown = set(masks) - set(self.column_names)
+        if unknown:
+            raise ValueError(f"masks for columns not in {self.name}: {sorted(unknown)}")
+        parts = [
+            f"`{c.name}` {c.type} COMMENT '{_escape(c.comment)}'"
+            + (f" MASK {masks[c.name]}" if c.name in masks else "")
+            for c in self.columns
+        ]
         return ", ".join(parts)
 
 

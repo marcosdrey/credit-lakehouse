@@ -26,6 +26,7 @@ resources:
         credit.bronze_schema: ${resources.schemas.bronze.name}
         credit.silver_schema: ${resources.schemas.silver.name}
         credit.gold_schema: ${resources.schemas.gold.name}
+        credit.governance_schema: ${resources.schemas.governanca.name}
       # Event log as a regular table, to read the expectation metrics with SQL.
       event_log:
         catalog: ${var.catalog}

@@ -123,6 +123,11 @@ FCT_CARTEIRA_MENSAL = TableSpec(
         SK_PRODUTO,
         SK_SAFRA,
         _c("cliente_id", "INT", "Customer natural key, kept for the reconciliation by customer"),
+        _c(
+            "segmento",
+            "STRING",
+            "Customer segment at the month end (the dim_cliente version of sk_cliente)",
+        ),
         _c("saldo_devedor", MONEY, "Principal of every installment still open at the month end"),
         _c("saldo_vencido", MONEY, "Part of the balance whose due date has passed"),
         _c("dias_atraso", "INT", "Days since the oldest overdue open installment; 0 if none"),
@@ -240,4 +245,23 @@ MONTHLY_KEYS: dict[str, tuple[str, ...]] = {
     "inadimplencia_over90": ("mes_referencia", "produto", "segmento"),
     "provisao_perda_esperada": ("mes_referencia", "produto", "estagio_risco", "faixa_atraso"),
     "reconciliacao": ("cliente_id", "mes_referencia"),
+}
+
+
+# --- physical layout (stage 4, ADR 0009) -------------------------------------------------
+
+# Liquid clustering keys of the tables gold_incremental writes, chosen by measurement
+# (tools/perf/benchmark.py, docs/evidencias/etapa-4.md). A table not listed is small
+# enough that one file holds it.
+CLUSTER_BY: dict[str, tuple[str, ...]] = {
+    # every consumption query filters the month; the product is the next filter
+    "fct_carteira_mensal": ("mes_referencia", "sk_produto"),
+}
+
+# Explicit VACUUM and log retention (the Delta defaults, written down so nobody has to
+# guess): files a MERGE replaced stay 7 days (time travel window), the log 30 days.
+# Predictive optimization runs VACUUM on these managed tables by itself.
+RETENTION: dict[str, str] = {
+    "delta.deletedFileRetentionDuration": "interval 7 days",
+    "delta.logRetentionDuration": "interval 30 days",
 }

@@ -1,0 +1,741 @@
+{
+ "volume": {
+  "antes": {
+   "origem": "tmp_sbx_local_silver",
+   "fator_escala": 1000,
+   "meses": [
+    "2024-01",
+    "2024-02",
+    "2024-03",
+    "2024-04",
+    "2024-05",
+    "2024-06",
+    "2024-07",
+    "2024-08",
+    "2024-09",
+    "2024-10",
+    "2024-11",
+    "2024-12",
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12"
+   ],
+   "arquivos_origem": 5,
+   "linhas_fct": 95222000,
+   "linhas_fct_origem": 95222,
+   "linhas_dim_cliente": 5977001,
+   "fct": {
+    "numFiles": 5,
+    "sizeInBytes": 805125384,
+    "clusteringColumns": "[]"
+   },
+   "registrado_em": "2026-12-20T22:12:10+00:00"
+  }
+ },
+ "medicoes": {
+  "antes": {
+   "parametros": {
+    "m_ini": "2025-07",
+    "m_fim": "2025-12",
+    "m_tri": "2025-10",
+    "cliente": 5002927
+   },
+   "consultas": {
+    "q1_carteira_safra_mes": {
+     "mediana": {
+      "total_time_ms": 873,
+      "execution_time_ms": 672,
+      "read_bytes": 2575352,
+      "read_files_count": 5,
+      "pruned_files_count": 1,
+      "pruned_bytes": 176602213,
+      "rows_read_count": 40505025,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1372,
+      "photon_total_time_ms": 1353,
+      "read_cache_bytes": 2575352,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      851,
+      813,
+      921,
+      888,
+      873
+     ],
+     "tempo_mediano_ms": 873
+    },
+    "q2_inadimplencia_produto_segmento": {
+     "mediana": {
+      "total_time_ms": 889,
+      "execution_time_ms": 679,
+      "read_bytes": 632139024,
+      "read_files_count": 6,
+      "pruned_files_count": 1,
+      "pruned_bytes": 176602213,
+      "rows_read_count": 13470006,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1681,
+      "photon_total_time_ms": 1610,
+      "read_cache_bytes": 632139024,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      1486,
+      871,
+      889,
+      850,
+      900
+     ],
+     "tempo_mediano_ms": 889
+    },
+    "q3_historico_cliente": {
+     "mediana": {
+      "total_time_ms": 653,
+      "execution_time_ms": 438,
+      "read_bytes": 77150513,
+      "read_files_count": 0,
+      "pruned_files_count": 0,
+      "pruned_bytes": null,
+      "rows_read_count": 85,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 380,
+      "photon_total_time_ms": 351,
+      "read_cache_bytes": 77150513,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      755,
+      631,
+      595,
+      653,
+      955
+     ],
+     "tempo_mediano_ms": 653
+    },
+    "q4_provisao_estagio": {
+     "mediana": {
+      "total_time_ms": 740,
+      "execution_time_ms": 542,
+      "read_bytes": 2591730,
+      "read_files_count": 5,
+      "pruned_files_count": 1,
+      "pruned_bytes": 176602213,
+      "rows_read_count": 21498005,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 840,
+      "photon_total_time_ms": 820,
+      "read_cache_bytes": 2591730,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      907,
+      831,
+      703,
+      740,
+      701
+     ],
+     "tempo_mediano_ms": 740
+    },
+    "q5_evolucao_produto": {
+     "mediana": {
+      "total_time_ms": 574,
+      "execution_time_ms": 327,
+      "read_bytes": 3272784,
+      "read_files_count": 5,
+      "pruned_files_count": 0,
+      "pruned_bytes": 0,
+      "rows_read_count": 8277000,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 360,
+      "photon_total_time_ms": 336,
+      "read_cache_bytes": 3272784,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      608,
+      566,
+      488,
+      589,
+      574
+     ],
+     "tempo_mediano_ms": 574
+    }
+   },
+   "fct": {
+    "numFiles": 5,
+    "sizeInBytes": 805125384,
+    "clusteringColumns": "[]"
+   },
+   "registrado_em": "2026-12-20T22:15:02+00:00"
+  },
+  "A_cluster_mes_produto": {
+   "parametros": {
+    "m_ini": "2025-07",
+    "m_fim": "2025-12",
+    "m_tri": "2025-10",
+    "cliente": 5002927
+   },
+   "consultas": {
+    "q1_carteira_safra_mes": {
+     "mediana": {
+      "total_time_ms": 755,
+      "execution_time_ms": 526,
+      "read_bytes": 1957054,
+      "read_files_count": 8,
+      "pruned_files_count": 6,
+      "pruned_bytes": 301993303,
+      "rows_read_count": 40505025,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1230,
+      "photon_total_time_ms": 1206,
+      "read_cache_bytes": 1957054,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      710,
+      755,
+      753,
+      762,
+      757
+     ],
+     "tempo_mediano_ms": 755
+    },
+    "q2_inadimplencia_produto_segmento": {
+     "mediana": {
+      "total_time_ms": 894,
+      "execution_time_ms": 677,
+      "read_bytes": 228856492,
+      "read_files_count": 6,
+      "pruned_files_count": 9,
+      "pruned_bytes": 496929621,
+      "rows_read_count": 13470006,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1481,
+      "photon_total_time_ms": 1411,
+      "read_cache_bytes": 228856492,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      1333,
+      894,
+      889,
+      907,
+      874
+     ],
+     "tempo_mediano_ms": 894
+    },
+    "q3_historico_cliente": {
+     "mediana": {
+      "total_time_ms": 673,
+      "execution_time_ms": 498,
+      "read_bytes": 96654680,
+      "read_files_count": 0,
+      "pruned_files_count": 0,
+      "pruned_bytes": null,
+      "rows_read_count": 85,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 309,
+      "photon_total_time_ms": 289,
+      "read_cache_bytes": 96654680,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      878,
+      678,
+      636,
+      673,
+      609
+     ],
+     "tempo_mediano_ms": 673
+    },
+    "q4_provisao_estagio": {
+     "mediana": {
+      "total_time_ms": 715,
+      "execution_time_ms": 510,
+      "read_bytes": 1350270,
+      "read_files_count": 6,
+      "pruned_files_count": 8,
+      "pruned_bytes": 428528616,
+      "rows_read_count": 21498005,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 682,
+      "photon_total_time_ms": 654,
+      "read_cache_bytes": 1350270,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      806,
+      693,
+      688,
+      737,
+      715
+     ],
+     "tempo_mediano_ms": 715
+    },
+    "q5_evolucao_produto": {
+     "mediana": {
+      "total_time_ms": 568,
+      "execution_time_ms": 367,
+      "read_bytes": 274714,
+      "read_files_count": 1,
+      "pruned_files_count": 12,
+      "pruned_bytes": 648387366,
+      "rows_read_count": 8277000,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 137,
+      "photon_total_time_ms": 135,
+      "read_cache_bytes": 274714,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      609,
+      628,
+      567,
+      542,
+      568
+     ],
+     "tempo_mediano_ms": 568
+    }
+   },
+   "fct": {
+    "numFiles": 13,
+    "sizeInBytes": 694479034,
+    "clusteringColumns": "[\"mes_referencia\",\"sk_produto\"]"
+   },
+   "registrado_em": "2026-12-20T22:18:30+00:00"
+  },
+  "C_dim_cluster_sk": {
+   "parametros": {
+    "m_ini": "2025-07",
+    "m_fim": "2025-12",
+    "m_tri": "2025-10",
+    "cliente": 5002927
+   },
+   "consultas": {
+    "q2_inadimplencia_produto_segmento": {
+     "mediana": {
+      "total_time_ms": 871,
+      "execution_time_ms": 648,
+      "read_bytes": 228856492,
+      "read_files_count": 6,
+      "pruned_files_count": 9,
+      "pruned_bytes": 496929621,
+      "rows_read_count": 13470006,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1373,
+      "photon_total_time_ms": 1316,
+      "read_cache_bytes": 228856492,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      846,
+      770,
+      874,
+      929,
+      871
+     ],
+     "tempo_mediano_ms": 871
+    },
+    "q2c_inadimplencia_sem_cliente": {
+     "mediana": {
+      "total_time_ms": 587,
+      "execution_time_ms": 399,
+      "read_bytes": 1085541,
+      "read_files_count": 5,
+      "pruned_files_count": 9,
+      "pruned_bytes": 496929621,
+      "rows_read_count": 7493005,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 255,
+      "photon_total_time_ms": 237,
+      "read_cache_bytes": 1085541,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      578,
+      599,
+      633,
+      587,
+      559
+     ],
+     "tempo_mediano_ms": 587
+    }
+   },
+   "fct": {
+    "numFiles": 13,
+    "sizeInBytes": 694479034,
+    "clusteringColumns": "[\"mes_referencia\",\"sk_produto\"]"
+   },
+   "registrado_em": "2026-12-20T22:20:20+00:00"
+  },
+  "D_diag_segmento_no_fato": {
+   "parametros": {
+    "m_ini": "2025-07",
+    "m_fim": "2025-12",
+    "m_tri": "2025-10",
+    "cliente": 5002927
+   },
+   "consultas": {
+    "q2_inadimplencia_produto_segmento": {
+     "mediana": {
+      "total_time_ms": 857,
+      "execution_time_ms": 622,
+      "read_bytes": 228856492,
+      "read_files_count": 6,
+      "pruned_files_count": 9,
+      "pruned_bytes": 496929621,
+      "rows_read_count": 13470006,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1421,
+      "photon_total_time_ms": 1356,
+      "read_cache_bytes": 228856492,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      857,
+      851,
+      858,
+      897,
+      827
+     ],
+     "tempo_mediano_ms": 857
+    },
+    "q2d_inadimplencia_segmento_no_fato": {
+     "mediana": {
+      "total_time_ms": 660,
+      "execution_time_ms": 467,
+      "read_bytes": 9942789,
+      "read_files_count": 5,
+      "pruned_files_count": 6,
+      "pruned_bytes": 446420459,
+      "rows_read_count": 7493005,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 383,
+      "photon_total_time_ms": 364,
+      "read_cache_bytes": 9942789,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      1114,
+      660,
+      687,
+      645,
+      639
+     ],
+     "tempo_mediano_ms": 660
+    }
+   },
+   "fct": {
+    "numFiles": 13,
+    "sizeInBytes": 694479034,
+    "clusteringColumns": "[\"mes_referencia\",\"sk_produto\"]"
+   },
+   "registrado_em": "2026-12-20T22:22:30+00:00"
+  },
+  "E_diag_broadcast": {
+   "parametros": {
+    "m_ini": "2025-07",
+    "m_fim": "2025-12",
+    "m_tri": "2025-10",
+    "cliente": 5002927
+   },
+   "consultas": {
+    "q2_inadimplencia_produto_segmento": {
+     "mediana": {
+      "total_time_ms": 866,
+      "execution_time_ms": 641,
+      "read_bytes": 228856492,
+      "read_files_count": 6,
+      "pruned_files_count": 9,
+      "pruned_bytes": 496929621,
+      "rows_read_count": 13470006,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1351,
+      "photon_total_time_ms": 1305,
+      "read_cache_bytes": 228856492,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      925,
+      846,
+      884,
+      866,
+      861
+     ],
+     "tempo_mediano_ms": 866
+    },
+    "q2b_inadimplencia_broadcast": {
+     "mediana": {
+      "total_time_ms": 1118,
+      "execution_time_ms": 910,
+      "read_bytes": 228856492,
+      "read_files_count": 6,
+      "pruned_files_count": 9,
+      "pruned_bytes": 496929621,
+      "rows_read_count": 13470006,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1407,
+      "photon_total_time_ms": 1384,
+      "read_cache_bytes": 228856492,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      1118,
+      1091,
+      1288,
+      1093,
+      1118
+     ],
+     "tempo_mediano_ms": 1118
+    },
+    "q2c_inadimplencia_sem_cliente": {
+     "mediana": {
+      "total_time_ms": 627,
+      "execution_time_ms": 412,
+      "read_bytes": 1085541,
+      "read_files_count": 5,
+      "pruned_files_count": 9,
+      "pruned_bytes": 496929621,
+      "rows_read_count": 7493005,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 252,
+      "photon_total_time_ms": 235,
+      "read_cache_bytes": 1085541,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      636,
+      627,
+      632,
+      600,
+      571
+     ],
+     "tempo_mediano_ms": 627
+    }
+   },
+   "fct": {
+    "numFiles": 13,
+    "sizeInBytes": 694479034,
+    "clusteringColumns": "[\"mes_referencia\",\"sk_produto\"]"
+   },
+   "registrado_em": "2026-12-20T22:24:30+00:00"
+  },
+  "depois": {
+   "parametros": {
+    "m_ini": "2025-07",
+    "m_fim": "2025-12",
+    "m_tri": "2025-10",
+    "cliente": 5002927
+   },
+   "consultas": {
+    "q1_carteira_safra_mes": {
+     "mediana": {
+      "total_time_ms": 835,
+      "execution_time_ms": 634,
+      "read_bytes": 15666637,
+      "read_files_count": 7,
+      "pruned_files_count": 4,
+      "pruned_bytes": 283136466,
+      "rows_read_count": 40505025,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 1232,
+      "photon_total_time_ms": 1213,
+      "read_cache_bytes": 15666637,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      871,
+      828,
+      835,
+      814,
+      852
+     ],
+     "tempo_mediano_ms": 835
+    },
+    "q2_inadimplencia_produto_segmento": {
+     "mediana": {
+      "total_time_ms": 667,
+      "execution_time_ms": 455,
+      "read_bytes": 9942789,
+      "read_files_count": 5,
+      "pruned_files_count": 6,
+      "pruned_bytes": 446420459,
+      "rows_read_count": 7493005,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 381,
+      "photon_total_time_ms": 365,
+      "read_cache_bytes": 9942789,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      729,
+      619,
+      667,
+      686,
+      647
+     ],
+     "tempo_mediano_ms": 667
+    },
+    "q3_historico_cliente": {
+     "mediana": {
+      "total_time_ms": 658,
+      "execution_time_ms": 442,
+      "read_bytes": 161659155,
+      "read_files_count": 0,
+      "pruned_files_count": 0,
+      "pruned_bytes": null,
+      "rows_read_count": 85,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 374,
+      "photon_total_time_ms": 351,
+      "read_cache_bytes": 161659155,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      790,
+      539,
+      697,
+      658,
+      600
+     ],
+     "tempo_mediano_ms": 658
+    },
+    "q4_provisao_estagio": {
+     "mediana": {
+      "total_time_ms": 792,
+      "execution_time_ms": 592,
+      "read_bytes": 9878400,
+      "read_files_count": 5,
+      "pruned_files_count": 6,
+      "pruned_bytes": 446420459,
+      "rows_read_count": 21498005,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 703,
+      "photon_total_time_ms": 685,
+      "read_cache_bytes": 9878400,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      998,
+      792,
+      773,
+      811,
+      744
+     ],
+     "tempo_mediano_ms": 792
+    },
+    "q5_evolucao_produto": {
+     "mediana": {
+      "total_time_ms": 546,
+      "execution_time_ms": 367,
+      "read_bytes": 2029321,
+      "read_files_count": 1,
+      "pruned_files_count": 9,
+      "pruned_bytes": 727776252,
+      "rows_read_count": 8277000,
+      "spill_to_disk_bytes": 0,
+      "network_sent_bytes": 0,
+      "task_total_time_ms": 143,
+      "photon_total_time_ms": 141,
+      "read_cache_bytes": 2029321,
+      "read_remote_bytes": 0,
+      "result_from_cache": false
+     },
+     "tempos_ms": [
+      528,
+      546,
+      550,
+      631,
+      516
+     ],
+     "tempo_mediano_ms": 546
+    }
+   },
+   "q2_versao": "segmento no fato",
+   "fct": {
+    "numFiles": 10,
+    "sizeInBytes": 757526532,
+    "clusteringColumns": "[\"mes_referencia\",\"sk_produto\"]"
+   },
+   "registrado_em": "2026-12-20T22:34:21+00:00"
+  }
+ },
+ "mudancas": {
+  "A_cluster_mes_produto": {
+   "comandos": [
+    "ALTER TABLE fct_carteira_mensal CLUSTER BY (mes_referencia,sk_produto)",
+    "OPTIMIZE fct_carteira_mensal FULL"
+   ],
+   "fct_carteira_mensal": {
+    "numFiles": 13,
+    "sizeInBytes": 694479034,
+    "clusteringColumns": "[\"mes_referencia\",\"sk_produto\"]"
+   },
+   "registrado_em": "2026-12-20T22:15:39+00:00"
+  },
+  "C_dim_cluster_sk": {
+   "comandos": [
+    "ALTER TABLE dim_cliente CLUSTER BY (sk_cliente)",
+    "OPTIMIZE dim_cliente FULL"
+   ],
+   "dim_cliente": {
+    "numFiles": 1,
+    "sizeInBytes": 48147797,
+    "clusteringColumns": "[\"sk_cliente\"]"
+   },
+   "registrado_em": "2026-12-20T22:19:13+00:00"
+  }
+ }
+}

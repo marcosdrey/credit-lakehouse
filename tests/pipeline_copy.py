@@ -71,7 +71,16 @@ def pipeline_copy(
     """Yield a PipelineCopy reading ``bronze_schema`` and writing ``schema``; delete it after."""
     from databricks.sdk.service.pipelines import EventLogSpec
 
+    from credit_lakehouse.governance.main import Layout, apply
+    from tests.acceptance.conftest import run_sql
+
     source = workspace.pipelines.get(source_pipeline_id or deployed_pipeline_id()).spec
+    # dim_cliente calls the mask and filter functions (stage 4): create them first.
+    apply(
+        lambda stmt: run_sql(workspace, stmt),
+        Layout(CATALOG, schema, bronze_schema, schema, schema),
+        "setup",
+    )
     created = workspace.pipelines.create(
         name=f"tmp-silver-{schema}-{uuid.uuid4().hex[:4]}",
         catalog=CATALOG,
@@ -85,6 +94,7 @@ def pipeline_copy(
             "credit.bronze_schema": bronze_schema,
             "credit.silver_schema": schema,
             "credit.gold_schema": schema,
+            "credit.governance_schema": schema,
         },
         event_log=EventLogSpec(catalog=CATALOG, schema=schema, name=EVENT_LOG),
         allow_duplicate_names=True,

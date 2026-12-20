@@ -162,6 +162,7 @@ def _upsert_pipeline(w, name: str, folder: str, bronze: str, silver: str, spec: 
             "credit.bronze_schema": bronze,
             "credit.silver_schema": silver,
             "credit.gold_schema": silver,
+            "credit.governance_schema": silver,
         },
         event_log=EventLogSpec(catalog=CATALOG, schema=silver, name="_event_log_silver"),
         allow_duplicate_names=True,
@@ -236,6 +237,14 @@ def _full_refresh(w, pipeline_id: str, timeout_s: int = 1800) -> None:
     raise TimeoutError(f"sandbox full refresh still running after {timeout_s}s")
 
 
+def setup_governance(w, bronze: str, silver: str) -> None:
+    """Governance of the sandbox through the SQL warehouse (same code as the job task)."""
+    from credit_lakehouse.governance.main import Layout, apply
+    from tests.acceptance.conftest import run_sql
+
+    apply(lambda stmt: run_sql(w, stmt), Layout(CATALOG, silver, bronze, silver, silver), "setup")
+
+
 def prepare(w, landing_path: str, autoloader_path: str) -> Sandbox:
     """Rebuild the sandbox from the local code and leave it empty, ready for a run."""
     from tests.acceptance.conftest import delete_folder
@@ -266,6 +275,9 @@ def prepare(w, landing_path: str, autoloader_path: str) -> Sandbox:
         delete_folder(w, folder_path)
     _truncate_delta(w, name)
     _truncate_delta(w, silver)  # only the Gold tables of the gold_incremental task
+    # The pipeline's dim_cliente calls the mask and filter functions: they must exist
+    # before the full refresh (in the job, the governanca task creates them first).
+    setup_governance(w, name, silver)
     if bronze_existed:
         _full_refresh(w, pipeline_id)  # empties every pipeline table, on the new code
     return Sandbox(name, silver, job_id, pipeline_id)

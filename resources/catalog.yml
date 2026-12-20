@@ -21,6 +21,20 @@ resources:
       catalog_name: ${var.catalog}
       name: gold
       comment: Kimball star schema and data products
+      # Least privilege (ADR 0010): analysts read the Gold and nothing else. Engineering
+      # gets its rights on the catalog (tools/bootstrap.py), so they reach every schema.
+      # USE CATALOG on the catalog comes from tools/bootstrap.py too.
+      grants:
+        - principal: analistas
+          privileges:
+            - USE_SCHEMA
+            - SELECT
+    governanca:
+      catalog_name: ${var.catalog}
+      name: governanca
+      comment: >-
+        Mask and row filter functions and the branch mapping table (acesso_agencia),
+        kept by the governanca job task
 
   volumes:
     arquivos:

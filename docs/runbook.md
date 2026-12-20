@@ -89,3 +89,33 @@ O job `credit-lakehouse-daily` manda e-mail de falha para o endereço da variáv
 - **Onde olhar:** saída da tarefa `testes_qualidade` e a saída da `gold_incremental` (`meses_novos: []`, data de corte antes do primeiro fim de mês).
 - **Causa:** o ambiente ainda não fechou nenhum mês, então a `gold_incremental` não tinha o que gravar e as tabelas mensais não existiam (visto no CD de 2026-12-20, com a data de corte em 2024-01-05).
 - **Correção:** a `gold_incremental` cria todas as suas tabelas logo no início, mesmo vazias. A verificação `nao_vazia` só passa a valer quando a condição `nao_vazia_se` do contrato é verdadeira (existe um mês fechado em `gold._controle_gold`).
+
+## `GRANT ... TO analistas` falha com `PRINCIPAL_DOES_NOT_EXIST`
+
+- **Onde olhar:** `databricks groups list` mostra o grupo, mas `SELECT is_account_group_member('analistas')` devolve `false`.
+- **Causa:** o grupo foi criado pela API do **workspace** (`databricks groups create`), que cria um grupo local do workspace. O Unity Catalog só enxerga grupos de **conta**.
+- **Correção:** apague o grupo local e rode `tools/bootstrap.py`, que cria o grupo pela API SCIM de conta (`/api/2.0/account/scim/v2/Groups`, pelo host do workspace). Um membro novo leva alguns minutos para aparecer no `is_account_group_member()`.
+
+## Tarefa `governanca` ou `etiquetar_pii` falha ao marcar uma coluna (`SET TAGS`)
+
+- **Onde olhar:** log da tarefa; o erro fala em permissão sobre a tag `pii`.
+- **Causa:** a identidade do job (o service principal, no CD) não tem **ASSIGN** na governed tag `pii`. Essa permissão não tem SQL nem API documentada.
+- **Correção:** na interface, Catalog → Govern → Governed Tags → `pii` → Permissions → Grant permissions → `credit-lakehouse-ci` com ASSIGN. A propagação leva até 30 s. Depois, repare a execução.
+
+## `dim_cliente` vazia ou faltando agências para quem roda o job
+
+- **Onde olhar:** `SELECT * FROM <governanca>.acesso_agencia WHERE principal = current_user()` com a identidade do job.
+- **Causa:** o filtro de linha da `dim_cliente` só mostra as agências mapeadas. A tarefa `governanca` mapeia a identidade do job para `*` em toda execução, mas uma linha individual (`origem` diferente de `codigo`) tem precedência sobre as do grupo e pode restringir a identidade.
+- **Correção:** apague as linhas que não são do código (`DELETE FROM <governanca>.acesso_agencia WHERE origem <> 'codigo'`) e rode a tarefa `governanca` de novo. Se a `fct_carteira_mensal` ficou sem clientes num mês, rode o recálculo total da Gold (passo 6 da primeira entrada).
+
+## Um filtro de linha deixa passar todas as linhas
+
+- **Onde olhar:** o corpo da função (`DESCRIBE FUNCTION EXTENDED <governanca>.filtro_agencia`).
+- **Causa:** o parâmetro da função tem o mesmo nome de uma coluna da tabela consultada dentro dela. Na subconsulta, o nome sem qualificação aponta para a coluna da tabela, e a condição vira sempre verdadeira.
+- **Correção:** dê ao parâmetro um nome que não exista na tabela de mapeamento (no projeto, `agencia_linha`). O teste `tests/unit/test_governance.py` impede a volta do erro.
+
+## Benchmark: a consulta "sem cache" veio do cache (`result_from_cache = true`)
+
+- **Onde olhar:** `docs/evidencias/etapa-4-desempenho.json`, campo `result_from_cache` de cada execução.
+- **Causa:** a Statement Execution API abre uma sessão por chamada, então `SET use_cached_result = false` não chega à consulta. O cache de resultados ignora comentários e é consultado depois do *constant folding*, então nem `/* nonce */` nem `AND 123 > 0` mudam a chave do cache.
+- **Correção:** um predicado sempre verdadeiro **sobre os dados**, com um literal novo a cada execução (`saldo_devedor > -<n>`), como faz `tools/perf/benchmark.py`.

@@ -6,13 +6,14 @@
 | 1. Ingestão | concluída | #4, #5 | docs/guia/etapa-1.md |
 | 2. Silver | concluída | #6, #7 | docs/guia/etapa-2.md |
 | 3. Gold e orquestração | concluída | #8, #9, #10 | docs/guia/etapa-3.md |
-| 4. Otimização e governança | não iniciada | — | — |
+| 4. Otimização e governança | em andamento | #11 | docs/guia/etapa-4.md |
 | 5. Semântica e consumo | não iniciada | — | — |
 
 ## Onde paramos
-Etapa 3 concluída: PRs #8 e #9 na `main`, CD em dev verde (run 50676698238, as 7 tarefas do job com sucesso) e 6/6 testes de aceite: a reconciliação explica cada diferença, o job refaz só o mês afetado e o reparo não duplica (`docs/evidencias/etapa-3.md`). Próxima: etapa 4 (otimização e governança), numa sessão nova.
+Etapa 4 no PR #11: os testes locais e o deploy em dev (job com 9 tarefas verdes) passam, e o aceite local passou (5 de 6 testes; o 6º, máscara vista de fora do grupo, roda no CD como service principal). O CI do PR está bloqueado na permissão ASSIGN da tag `pii` para o service principal (passo do Marcos abaixo). Depois dela: CI verde, merge, CD e a seção 3 de `docs/evidencias/etapa-4.md`.
 
 ## Pendências do Marcos
+- [ ] Dar ao service principal `credit-lakehouse-ci` a permissão **ASSIGN** na governed tag `pii` (só pela interface: Catalog → Govern → Governed Tags → `pii` → Permissions → Grant permissions). Sem ela, o CI e o CD falham ao marcar as colunas de PII
 - [ ] Gravar o e-mail dos alertas de falha do job como variável do GitHub (fica fora do repositório público): `gh variable set ALERT_EMAIL --body "seu-email@exemplo.com"`. Sem ela, o CD de dev não manda e-mail, e o release para prod falha de propósito
 - [x] ~~Liberar vagas na cota de 500 tabelas do metastore~~ (autorizado e apagados os 7 schemas `tmp_accept_*`; a contagem caiu de 504 para 337). Atenção: as etapas 4 e 5 e o deploy de prod vão criar mais tabelas; se a cota apertar de novo, apagar projetos antigos da conta
 - [x] Atualizar a CLI do Databricks para 1.x (`winget upgrade Databricks.DatabricksCLI`)
@@ -25,7 +26,7 @@ Etapa 3 concluída: PRs #8 e #9 na `main`, CD em dev verde (run 50676698238, as 
 ## Não confirmado
 - Cota de tabelas do metastore: os schemas de pipeline contam as tabelas internas (o Silver de dev mostra 13 e conta 33). A contagem é recalculada de tempos em tempos: depois de apagar 42 tabelas, ela caiu 167. Não confirmado por quanto tempo uma tabela apagada continua contando
 - Deploy em prod da etapa 3: prod nunca recebeu deploy, então a troca de tipo da `dim_cliente` não o afeta. Mas qualquer mudança futura de tipo de tabela de pipeline exige apagar a tabela antiga antes (runbook)
-- Leitura das tabelas do CD em dev pelo usuário: os schemas `dev_credit_lakehouse_ci_*` pertencem ao service principal e o Marcos não tem `USE SCHEMA`; as permissões entram na etapa 4
+- Se um analista precisa de `EXECUTE` nas funções de máscara e filtro para consultar a `dim_cliente`: a doc diz que o filtro roda com os direitos de quem o definiu, mas o projeto não tem um usuário analista para testar
 - Por quanto tempo um Volume apagado continua na contagem do limite de 50: não está na doc; observado que não cai na hora
 - Databricks Apps lendo o Lakebase: o schema do bundle aceita `postgres` como recurso de app; testar na etapa 5
 - Scopes do segredo OAuth: deploy, `bundle run`, pipeline (CD da etapa 2) e Databricks Connect serverless (testes unitários no CI) já exercitados; `sql`, `dashboards` e `apps` só serão exercitados nas próximas etapas

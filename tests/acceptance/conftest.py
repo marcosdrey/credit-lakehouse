@@ -85,7 +85,11 @@ class Disposable:
             "autoloader_path": self.autoloader_path,
             "seed": SEED,
             **(
-                {"silver_schema": self.silver_schema, "gold_schema": self.silver_schema}
+                {
+                    "silver_schema": self.silver_schema,
+                    "gold_schema": self.silver_schema,
+                    "governance_schema": self.silver_schema,
+                }
                 if self.silver_schema
                 else {}
             ),
@@ -139,8 +143,11 @@ def delete_folder(w, path: str) -> None:
         if entry.is_directory:
             delete_folder(w, entry.path.rstrip("/"))
         else:
-            w.files.delete(entry.path)
-    w.files.delete_directory(path)
+            with contextlib.suppress(NotFound):
+                w.files.delete(entry.path)
+    # A folder can vanish by itself once its last file is gone (seen on 2026-12-20).
+    with contextlib.suppress(NotFound):
+        w.files.delete_directory(path)
 
 
 def run_sql(w, statement: str) -> list[list]:

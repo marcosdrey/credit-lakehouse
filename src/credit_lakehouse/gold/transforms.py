@@ -92,17 +92,22 @@ def unknown_row(spark, spec: TableSpec, values: dict[str, object]) -> DataFrame:
 # --- point-in-time join with the SCD type 2 dimension ----------------------------------------
 
 
-def with_customer_version(df: DataFrame, dim_cliente: DataFrame, on_date: str) -> DataFrame:
+def with_customer_version(
+    df: DataFrame, dim_cliente: DataFrame, on_date: str, attributes: tuple[str, ...] = ()
+) -> DataFrame:
     """Add ``sk_cliente``: the version of ``cliente_id`` valid at the end of ``on_date``.
 
     A version is valid on day D when it started before D + 1 day and ended (exclusive)
     after it. A row without a matching version gets the unknown member (-1).
+    ``attributes`` are dimension columns copied as they were in that version (null
+    when no version matches).
     """
     dim = dim_cliente.where(F.col("sk_cliente") != UNKNOWN_KEY).select(
         F.col("cliente_id").alias("_dim_cliente_id"),
         F.col("sk_cliente").alias("_sk"),
         "valido_de",
         "valido_ate",
+        *attributes,
     )
     day_after = F.date_add(F.col(on_date), 1).cast("timestamp")
     cond = (
@@ -290,9 +295,15 @@ def contract_month_balances(open_rows: DataFrame) -> DataFrame:
 def portfolio_fact(
     balances: DataFrame, dim_cliente: DataFrame, dim_produto: DataFrame
 ) -> DataFrame:
-    """Add the surrogate keys to the balances (customer version valid at the month end)."""
+    """Add the surrogate keys to the balances (customer version valid at the month end).
+
+    It also keeps the customer's ``segmento`` in that version: the periodic snapshot
+    records the segment of the reference date, so the questions by segment do not
+    join millions of fact rows with the SCD 2 dimension at every query (stage 4,
+    ADR 0009: -73% task time on the slowest benchmark query).
+    """
     df = balances.join(dim_produto.select("produto", "sk_produto"), "produto", "left")
-    df = with_customer_version(df, dim_cliente, "data_referencia")
+    df = with_customer_version(df, dim_cliente, "data_referencia", attributes=("segmento",))
     return df.select(
         "contrato_id",
         "mes_referencia",
@@ -302,6 +313,7 @@ def portfolio_fact(
         F.coalesce("sk_produto", F.lit(UNKNOWN_KEY)).alias("sk_produto"),
         vintage_key(F.col("safra")).alias("sk_safra"),
         "cliente_id",
+        F.coalesce("segmento", F.lit("DESCONHECIDO")).alias("segmento"),
         "saldo_devedor",
         "saldo_vencido",
         "dias_atraso",
@@ -338,10 +350,9 @@ def vintage_product(fact: DataFrame, dim_safra: DataFrame) -> DataFrame:
     return out.withColumn("pct_over90", _pct(F.col("saldo_over90"), F.col("saldo_devedor")))
 
 
-def over90_product(fact: DataFrame, dim_cliente: DataFrame, dim_produto: DataFrame) -> DataFrame:
-    df = fact.join(dim_cliente.select("sk_cliente", "segmento"), "sk_cliente", "left").join(
-        dim_produto.select("sk_produto", "produto"), "sk_produto", "left"
-    )
+def over90_product(fact: DataFrame, dim_produto: DataFrame) -> DataFrame:
+    """By month, product and segment; the segment comes from the fact (reference date)."""
+    df = fact.join(dim_produto.select("sk_produto", "produto"), "sk_produto", "left")
     agg = df.groupBy(
         "mes_referencia",
         F.coalesce("produto", F.lit("DESCONHECIDO")).alias("produto"),

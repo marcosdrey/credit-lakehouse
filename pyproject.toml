@@ -16,6 +16,7 @@ credit-generator = "generator.main:main"
 credit-ingest = "credit_lakehouse.ingestion.main:main"
 credit-gold = "credit_lakehouse.gold.main:main"
 credit-quality = "credit_lakehouse.quality.main:main"
+credit-governance = "credit_lakehouse.governance.main:main"
 
 [dependency-groups]
 dev = [

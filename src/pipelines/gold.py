@@ -9,8 +9,14 @@ The monthly portfolio fact, the data products and the reconciliation are not her
 they are rewritten month by month with MERGE by the ``gold_incremental`` task, which
 runs after this pipeline (ADR 0008).
 
+``dim_cliente`` is what people query, so it carries the governance of stage 4
+(ADR 0010): masks on CPF/CNPJ and income and a row filter by branch, declared here
+because a pipeline table takes them only in its definition. The functions live in the
+governance schema and are created by the ``governanca`` job task, which runs before
+this pipeline.
+
 Configuration (set by the bundle): ``credit.catalog``, ``credit.silver_schema``,
-``credit.gold_schema``.
+``credit.gold_schema``, ``credit.governance_schema``.
 
 Docs: https://docs.databricks.com/aws/en/ldp/developer/python-ref
 """
@@ -20,11 +26,19 @@ from pyspark import pipelines as dp
 from credit_lakehouse.gold import catalog as C  # noqa: N812
 from credit_lakehouse.gold import schemas as G  # noqa: N812
 from credit_lakehouse.gold import transforms as GT  # noqa: N812
+from credit_lakehouse.governance import policies as P  # noqa: N812
 from credit_lakehouse.silver.transforms import conform
 
 CATALOG = spark.conf.get("credit.catalog")  # noqa: F821 (spark is provided by the runtime)
 SILVER = spark.conf.get("credit.silver_schema")  # noqa: F821
 GOLD = spark.conf.get("credit.gold_schema")  # noqa: F821
+GOVERNANCE = spark.conf.get("credit.governance_schema")  # noqa: F821
+
+CUSTOMER_MASKS = {
+    "cpf_cnpj": P.function_name(CATALOG, GOVERNANCE, P.MASK_CPF),
+    "renda_mensal": P.function_name(CATALOG, GOVERNANCE, P.MASK_INCOME),
+}
+BRANCH_FILTER = f"ROW FILTER {P.function_name(CATALOG, GOVERNANCE, P.ROW_FILTER)} ON (agencia)"
 
 
 def silver(table: str) -> str:
@@ -44,7 +58,10 @@ def read(name: str):
 
 
 @dp.materialized_view(
-    name=gold(G.DIM_CLIENTE.name), comment=G.DIM_CLIENTE.comment, schema=G.DIM_CLIENTE.ddl()
+    name=gold(G.DIM_CLIENTE.name),
+    comment=G.DIM_CLIENTE.comment,
+    schema=G.DIM_CLIENTE.ddl(masks=CUSTOMER_MASKS),
+    row_filter=BRANCH_FILTER,
 )
 def dim_cliente():
     versions = GT.customer_versions(read(silver("clientes_historico")))

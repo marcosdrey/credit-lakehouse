@@ -36,3 +36,9 @@ jobs:
         run: |
           if [ -n "$ALERT_EMAIL" ]; then export BUNDLE_VAR_alert_email="$ALERT_EMAIL"; fi
           databricks bundle run -t dev diario
+      # Stage 4 "done when", the half only an identity outside `engenharia` can prove:
+      # the CI service principal reads dim_cliente with CPF masked (tests/acceptance).
+      - name: Acceptance (governance, as the service principal)
+        run: |
+          uv sync --locked
+          uv run pytest tests/acceptance/test_etapa_4.py -m acceptance -s
