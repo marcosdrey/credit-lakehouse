@@ -13,7 +13,20 @@ What it creates:
 - Unity Catalog catalogs ``credit_dev`` and ``credit_prod``;
 - read-only UC catalogs ``credit_core_dev`` / ``credit_core_prod`` registered from
   the Lakebase database of each branch;
-- grants for the CI service principal.
+- grants for the CI service principal;
+- (stage 4, ADR 0010) account groups ``analistas`` and ``engenharia`` (the person
+  running this script joins ``engenharia``), the governed tag ``pii`` and the catalog
+  grants of the two groups.
+
+Groups go through the **account** SCIM API, reached from the workspace host
+(``/api/2.0/account/scim/v2/Groups``): groups made with the workspace API are
+workspace-local, and Unity Catalog does not see them (GRANT fails with
+PRINCIPAL_DOES_NOT_EXIST, seen on 2026-12-20). A new member takes a few minutes to
+show up in ``is_account_group_member``.
+
+Not automatable: the CI service principal needs ASSIGN on the governed tag ``pii``
+to tag columns, and the docs offer only the UI for that (Catalog > Govern > Governed
+Tags > pii > Permissions).
 """
 
 from __future__ import annotations
@@ -34,6 +47,20 @@ ENVIRONMENTS = {
     "prod": ("production", "credit_prod", "credit_core_prod"),
 }
 CI_ROLE_ID = "credit-lakehouse-ci"
+ACCOUNT_GROUPS = "/api/2.0/account/scim/v2/Groups"
+PII_TAG = "pii"
+PII_VALUES = ("cpf", "renda")
+# Catalog grants of the groups (the Gold schema grant to analistas is in the bundle).
+GROUP_GRANTS = {
+    "dev": {
+        "engenharia": "ALL PRIVILEGES",
+        "analistas": "USE CATALOG",
+    },
+    "prod": {
+        "engenharia": "USE CATALOG, USE SCHEMA, SELECT",
+        "analistas": "USE CATALOG",
+    },
+}
 
 
 def log(message: str) -> None:
@@ -118,6 +145,49 @@ def ensure_lakebase_catalog(w: WorkspaceClient, branch: str, catalog_id: str) ->
         ).wait()
 
 
+def ensure_account_group(w: WorkspaceClient, name: str, member_id: str | None = None) -> None:
+    found = w.api_client.do(
+        "GET", ACCOUNT_GROUPS, query={"filter": f'displayName eq "{name}"'}
+    ).get("Resources", [])
+    if not found:
+        log(f"creating account group {name}")
+        body = {"schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"], "displayName": name}
+        if member_id:
+            body["members"] = [{"value": member_id}]
+        w.api_client.do("POST", ACCOUNT_GROUPS, body=body)
+        return
+    log(f"account group {name} exists")
+    group = w.api_client.do("GET", f"{ACCOUNT_GROUPS}/{found[0]['id']}")
+    members = {m["value"] for m in group.get("members", [])}
+    if member_id and member_id not in members:
+        log(f"adding {member_id} to {name}")
+        w.api_client.do(
+            "PATCH",
+            f"{ACCOUNT_GROUPS}/{found[0]['id']}",
+            body={
+                "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+                "Operations": [{"op": "add", "path": "members", "value": [{"value": member_id}]}],
+            },
+        )
+
+
+def ensure_pii_tag(w: WorkspaceClient) -> None:
+    from databricks.sdk.service.tags import TagPolicy, Value
+
+    try:
+        w.tag_policies.get_tag_policy(PII_TAG)
+        log(f"governed tag {PII_TAG} exists")
+    except NotFound:
+        log(f"creating governed tag {PII_TAG}")
+        w.tag_policies.create_tag_policy(
+            TagPolicy(
+                tag_key=PII_TAG,
+                description="Personal data (LGPD): which kind, cpf or renda",
+                values=[Value(name=v) for v in PII_VALUES],
+            )
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ci-sp-application-id", required=True)
@@ -128,6 +198,9 @@ def main() -> None:
     warehouse = next(iter(w.warehouses.list())).id
 
     ensure_project(w)
+    ensure_account_group(w, "analistas")
+    ensure_account_group(w, "engenharia", w.current_user.me().id)
+    ensure_pii_tag(w)
     for env, (branch, catalog, lakebase_catalog) in ENVIRONMENTS.items():
         log(f"--- {env}")
         ensure_branch(w, branch)
@@ -136,6 +209,10 @@ def main() -> None:
             w, warehouse, f"CREATE CATALOG IF NOT EXISTS {catalog} COMMENT 'credit-lakehouse {env}'"
         )
         sql(w, warehouse, f"GRANT ALL PRIVILEGES ON CATALOG {catalog} TO `{sp}`")
+        # ABAC policies need MANAGE, which ALL PRIVILEGES does not include.
+        sql(w, warehouse, f"GRANT MANAGE ON CATALOG {catalog} TO `{sp}`")
+        for group, privileges in GROUP_GRANTS[env].items():
+            sql(w, warehouse, f"GRANT {privileges} ON CATALOG {catalog} TO `{group}`")
         ensure_lakebase_catalog(w, branch, lakebase_catalog)
         sql(
             w,

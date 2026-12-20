@@ -48,9 +48,89 @@ def quote(*parts: str) -> str:
     return ".".join(f"`{p.replace('`', '``')}`" for p in parts)
 
 
-def ensure_table(spark, name: str, spec: TableSpec) -> None:
+def create_table_sql(name: str, spec: TableSpec) -> str:
+    """CREATE TABLE IF NOT EXISTS with the clustering keys and the retention properties."""
     comment = spec.comment.replace("'", "\\'")
-    spark.sql(f"CREATE TABLE IF NOT EXISTS {name} ({spec.ddl()}) COMMENT '{comment}'")
+    keys = G.CLUSTER_BY.get(spec.name)
+    cluster = f" CLUSTER BY ({', '.join(f'`{k}`' for k in keys)})" if keys else ""
+    props = ", ".join(f"'{k}' = '{v}'" for k, v in G.RETENTION.items())
+    return (
+        f"CREATE TABLE IF NOT EXISTS {name} ({spec.ddl()}){cluster} "
+        f"COMMENT '{comment}' TBLPROPERTIES ({props})"
+    )
+
+
+def layout_changes(
+    spec: TableSpec,
+    clustering: list[str],
+    properties: dict[str, str],
+    columns: list[str] | None = None,
+) -> list:
+    """What an existing table lacks: (kind, value) pairs; pure, unit tested.
+
+    ``columns`` are the table's current columns: any column of the spec missing there
+    comes back as ``add_columns`` with the column it goes after.
+    """
+    changes = []
+    if columns is not None:
+        names = spec.column_names
+        missing_columns = [
+            (c, names[i - 1] if i else None)
+            for i, c in enumerate(spec.columns)
+            if c.name not in columns
+        ]
+        if missing_columns:
+            changes.append(("add_columns", missing_columns))
+    keys = list(G.CLUSTER_BY.get(spec.name, ()))
+    if keys != list(clustering or []):
+        changes.append(("cluster_by", keys))
+    missing = {k: v for k, v in G.RETENTION.items() if properties.get(k) != v}
+    if missing:
+        changes.append(("properties", missing))
+    return changes
+
+
+def ensure_table(spark, name: str, spec: TableSpec, layout: bool = False) -> bool:
+    """Create the table, or bring an existing one to the layout of the code.
+
+    ``CREATE TABLE IF NOT EXISTS`` does nothing to a table that exists, so a table
+    created before stage 4 gets its clustering keys with ALTER TABLE ... CLUSTER BY,
+    and ``OPTIMIZE ... FULL`` reclusters the data already there (once, when the keys
+    change; afterwards predictive optimization keeps it clustered). The layout check
+    runs once per job run (``layout=True`` at the start of ``run``), not per MERGE.
+
+    A column the code has and the table lacks is added in place (``ADD COLUMNS ...
+    AFTER``); the function then returns True, and ``run`` recomputes every month so
+    the new column is filled for the history too.
+    Docs: https://docs.databricks.com/aws/en/tables/clustering
+          https://docs.databricks.com/aws/en/delta/update-schema
+    """
+    spark.sql(create_table_sql(name, spec))
+    if not layout:
+        return False
+    detail = spark.sql(f"DESCRIBE DETAIL {name}").first()
+    properties = {r["key"]: r["value"] for r in spark.sql(f"SHOW TBLPROPERTIES {name}").collect()}
+    columns = spark.table(name).columns
+    evolved = False
+    for kind, value in layout_changes(spec, detail["clusteringColumns"], properties, columns):
+        if kind == "add_columns":
+            for col, after in value:
+                comment = col.comment.replace("'", "\\'")
+                position = f" AFTER `{after}`" if after else " FIRST"
+                spark.sql(
+                    f"ALTER TABLE {name} ADD COLUMNS "
+                    f"(`{col.name}` {col.type} COMMENT '{comment}'{position})"
+                )
+            evolved = True
+        elif kind == "cluster_by":
+            keys = f"({', '.join(f'`{k}`' for k in value)})" if value else "NONE"
+            spark.sql(f"ALTER TABLE {name} CLUSTER BY {keys}")
+            if value:
+                spark.sql(f"OPTIMIZE {name} FULL")
+        else:
+            props = ", ".join(f"'{k}' = '{v}'" for k, v in value.items())
+            spark.sql(f"ALTER TABLE {name} SET TBLPROPERTIES ({props})")
+    return evolved
 
 
 def merge_statement(
@@ -204,8 +284,12 @@ def run(
     result = GoldRun()
     # Every table exists from the first run, even before the first month closes, so the
     # consumers and the quality checks always find them (empty is a valid state then).
-    for spec in G.TASK_TABLES:
-        ensure_table(spark, w.gold_name(spec.name), spec)
+    evolved = [
+        ensure_table(spark, w.gold_name(spec.name), spec, layout=True) for spec in G.TASK_TABLES
+    ]
+    if any(evolved):
+        # a column was added to an existing table: fill it for every closed month
+        recompute_all = True
     result.linhas["parametros_risco"] = w.risk_parameters()
 
     cutoff, first = w.cutoff(), w.first_month()
@@ -247,7 +331,7 @@ def run(
     fact = w.gold("fct_carteira_mensal").where(F.col("mes_referencia").isin(months))
     products = {
         G.CARTEIRA_POR_SAFRA: T.vintage_product(fact, w.gold("dim_safra")),
-        G.INADIMPLENCIA_OVER90: T.over90_product(fact, dim_cliente, dim_produto),
+        G.INADIMPLENCIA_OVER90: T.over90_product(fact, dim_produto),
         G.PROVISAO_PERDA_ESPERADA: T.expected_loss_product(
             fact, dim_produto, w.gold("parametros_risco")
         ),

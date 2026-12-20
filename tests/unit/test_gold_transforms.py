@@ -128,6 +128,9 @@ def test_fact_links_the_customer_version_valid_at_the_month_end(spark, frames):
     assert f["C1", "2024-02"]["sk_cliente"] == 11  # version until Mar 15
     assert f["C1", "2024-03"]["sk_cliente"] == 12  # new version from Mar 15
     assert f["C2", "2024-02"]["sk_cliente"] == 21
+    # the segment of that version travels with the snapshot
+    assert f["C1", "2024-02"]["segmento"] == "Varejo"
+    assert f["C1", "2024-03"]["segmento"] == "Prime"
     assert f["C1", "2024-01"]["sk_produto"] == 1
     assert (f["C1", "2024-01"]["sk_safra"], f["C1", "2024-01"]["sk_tempo"]) == (202401, 20240131)
 
@@ -161,7 +164,7 @@ def test_products_aggregate_the_fact(spark, frames):
     # 2024-01 vintage in February: C1 500 + C2 100
     assert vintage["2024-01", "2024-02"]["saldo_devedor"] == D(600)
     assert vintage["2024-01", "2024-02"]["qtd_contratos"] == 2
-    over90 = T.over90_product(fact, dim_cliente, dim_produto).collect()
+    over90 = T.over90_product(fact, dim_produto).collect()
     assert {r["segmento"] for r in over90} == {"Varejo", "Prime"}
     assert all(r["pct_over90"] == 0 for r in over90)
     params = spark.createDataFrame(

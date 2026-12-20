@@ -1,6 +1,6 @@
 # The single daily Lakeflow Job:
-#   ddl -> simular -> (extrair_lakebase, ingerir_arquivos) -> pipeline -> gold_incremental
-#       -> testes_qualidade
+#   ddl -> simular -> (extrair_lakebase, ingerir_arquivos) -> governanca -> pipeline
+#       -> (gold_incremental -> testes_qualidade, etiquetar_pii)
 # Every task is idempotent, so retrying or repairing a run never duplicates data
 # (proved by tests/acceptance/test_etapa_3.py). Stage 5 appends the synced table.
 # The schedule is paused in dev (variable schedule_pause_status, and development mode
@@ -46,6 +46,8 @@ resources:
           default: ${resources.schemas.silver.name}
         - name: gold_schema
           default: ${resources.schemas.gold.name}
+        - name: governance_schema
+          default: ${resources.schemas.governanca.name}
         # gold_incremental: rewrite every closed month instead of only the affected ones
         - name: recalcular_tudo
           default: "false"
@@ -141,12 +143,38 @@ resources:
               - --schema
               - "{{job.parameters.bronze_schema}}"
 
+        # Governance as code (ADR 0010): branch mapping, mask and filter functions, PII
+        # tags and the ABAC policies of Bronze and Silver. Before the pipeline, whose
+        # dim_cliente calls the mask and filter functions.
+        - task_key: governanca
+          depends_on:
+            - task_key: extrair_lakebase
+            - task_key: ingerir_arquivos
+          environment_key: default
+          timeout_seconds: 900
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-governance
+            parameters:
+              - setup
+              - --catalog
+              - ${var.catalog}
+              - --governance-schema
+              - "{{job.parameters.governance_schema}}"
+              - --bronze-schema
+              - "{{job.parameters.bronze_schema}}"
+              - --silver-schema
+              - "{{job.parameters.silver_schema}}"
+              - --gold-schema
+              - "{{job.parameters.gold_schema}}"
+
         # Bronze -> Silver -> Gold dimensions. Free Edition runs one active pipeline per
         # type, and the job has max_concurrent_runs: 1, so updates never overlap.
         - task_key: pipeline
           depends_on:
-            - task_key: extrair_lakebase
-            - task_key: ingerir_arquivos
+            - task_key: governanca
           timeout_seconds: 3600
           max_retries: 1
           min_retry_interval_millis: 60000
@@ -191,6 +219,31 @@ resources:
               - --catalog
               - ${var.catalog}
               - --schema
+              - "{{job.parameters.gold_schema}}"
+
+        # PII tags on the tables this run's pipeline may have just created (the first
+        # run of a new environment), so the ABAC policies cover them from now on.
+        - task_key: etiquetar_pii
+          depends_on:
+            - task_key: pipeline
+          environment_key: default
+          timeout_seconds: 900
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-governance
+            parameters:
+              - tags
+              - --catalog
+              - ${var.catalog}
+              - --governance-schema
+              - "{{job.parameters.governance_schema}}"
+              - --bronze-schema
+              - "{{job.parameters.bronze_schema}}"
+              - --silver-schema
+              - "{{job.parameters.silver_schema}}"
+              - --gold-schema
               - "{{job.parameters.gold_schema}}"
 
       environments:
