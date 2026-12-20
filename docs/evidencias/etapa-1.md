@@ -86,3 +86,10 @@ Na execução que recebeu o arquivo de março, a 1ª tentativa de `ingerir_arqui
 
 - `uv run pytest tests/unit`: 57 testes passando, entre eles os das regras 7 a 12 (`tests/unit/test_rules_7_to_12.py`) e os da ingestão (`tests/unit/test_ingestion.py`).
 - CI do PR #4 verde (ruff, testes unitários, `bundle validate` dev e prod como o service principal).
+
+## CD depois do merge
+
+- PR #4 com squash na `main` (commit `3685d9d`).
+- Workflow `CD (dev)`, run 50580850855: `Deploy bundle to dev` e `Run the daily job end to end` com sucesso.
+- O schema `credit_core` do Lakebase dev foi recriado do zero pela seed: 5.000 clientes, 28 propostas, 13 contratos, 498 parcelas no primeiro dia.
+- `tests/acceptance/test_etapa_0.py::test_last_dev_deploy_came_from_cd_after_green_ci`: 1 passed.
