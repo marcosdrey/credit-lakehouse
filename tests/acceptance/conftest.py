@@ -8,6 +8,7 @@ everything is dropped at the end.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -45,22 +46,27 @@ def workspace():
 
 @dataclass
 class Disposable:
-    """One isolated environment: Lakebase schema + UC schema with two volumes."""
+    """One isolated environment: Lakebase schema + UC schema with one volume.
+
+    One volume (with landing/ and autoloader/ folders) instead of two: the Free Edition
+    metastore allows only 50 volumes in total, shared with every other project.
+    """
 
     workspace: object
     name: str
     job_id: int
+    with_volume: bool = True
 
     @property
     def landing_path(self) -> str:
-        return f"/Volumes/{CATALOG}/{self.name}/landing"
+        return f"/Volumes/{CATALOG}/{self.name}/dados/landing"
 
     def params(self, **extra: str) -> dict[str, str]:
         return {
             "schema": self.name,
             "bronze_schema": self.name,
             "landing_path": self.landing_path,
-            "autoloader_path": f"/Volumes/{CATALOG}/{self.name}/autoloader",
+            "autoloader_path": f"/Volumes/{CATALOG}/{self.name}/dados/autoloader",
             "seed": SEED,
             **extra,
         }
@@ -82,22 +88,26 @@ class Disposable:
 
         w = self.workspace
         w.schemas.create(name=self.name, catalog_name=CATALOG, comment="acceptance test")
-        for volume in ("landing", "autoloader"):
+        if self.with_volume:
             w.volumes.create(
                 catalog_name=CATALOG,
                 schema_name=self.name,
-                name=volume,
+                name="dados",
                 volume_type=VolumeType.MANAGED,
             )
 
     def drop(self) -> None:
+        """Drop both copies; tolerant of a copy that was never created."""
+        from databricks.sdk.errors import NotFound
+
         from generator import lakebase
 
         try:
             with lakebase.connect(ENDPOINT, DATABASE) as conn:
                 lakebase.drop_schema(conn, self.name)
         finally:
-            self.workspace.schemas.delete(f"{CATALOG}.{self.name}", force=True)
+            with contextlib.suppress(NotFound):
+                self.workspace.schemas.delete(f"{CATALOG}.{self.name}", force=True)
 
 
 def run_sql(w, statement: str) -> list[list]:
