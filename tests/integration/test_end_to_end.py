@@ -48,9 +48,15 @@ def result(sandbox_env):
     return log
 
 
+TASKS = {
+    "ddl", "simular", "extrair_lakebase", "ingerir_arquivos", "governanca", "pipeline",
+    "gold_incremental", "testes_qualidade", "etiquetar_pii",
+}  # fmt: skip
+
+
 def test_every_task_succeeds_including_the_quality_tests(result):
-    assert [state for _, state in result["tasks"]] == ["SUCCESS"] * 7
-    assert "testes_qualidade" in [t for t, _ in result["tasks"]]
+    assert {t for t, _ in result["tasks"]} == TASKS
+    assert all(state == "SUCCESS" for _, state in result["tasks"]), result["tasks"]
 
 
 def test_star_schema_is_populated(result):
