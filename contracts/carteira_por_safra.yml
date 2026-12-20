@@ -10,6 +10,8 @@ descricao: >
 pergunta: Como cada safra de concessão se comporta ao longo dos meses?
 frequencia: Diária (job credit-lakehouse-daily); só meses fechados, refeitos quando chega pagamento atrasado
 chave: [safra, mes_referencia]
+# Empty is valid until the first month closes (a brand-new environment).
+nao_vazia_se: EXISTS (SELECT 1 FROM {gold}._controle_gold WHERE ultimo_mes_fechado IS NOT NULL)
 colunas:
   - {nome: safra, tipo: STRING, obrigatoria: true, descricao: "Safra, yyyy-MM"}
   - {nome: mes_referencia, tipo: STRING, obrigatoria: true, descricao: "Mês de referência fechado, yyyy-MM"}

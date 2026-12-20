@@ -7,7 +7,9 @@ the SQL warehouse), with no code specific to a product: the rules come from the 
 
 Checks of each contract:
 - ``schema``: every declared column exists with the declared type;
-- ``nao_vazia``: the table has rows;
+- ``nao_vazia``: the table has rows, once the condition ``nao_vazia_se`` of the contract
+  holds (default: always). A brand-new environment with no closed month yet has
+  legitimately empty products;
 - ``chave_unica``: the key does not repeat (no duplicates after a repair);
 - ``obrigatorias``: required columns are never null;
 - each rule: ``expressao`` (row level, counts the rows where it is not true) or ``sql``
@@ -50,6 +52,7 @@ class Contract:
     chave: tuple[str, ...]
     colunas: tuple[ContractColumn, ...]
     regras: tuple[Rule, ...]
+    nao_vazia_se: str = "true"
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,7 @@ def parse_contract(data: dict) -> Contract:
             for c in data["colunas"]
         ),
         regras=tuple(rules),
+        nao_vazia_se=str(data.get("nao_vazia_se", "true")).strip(),
     )
 
 
@@ -128,7 +132,12 @@ def checks_for(contract: Contract, catalog: str, schema: str) -> list[Check]:
             "AND c.column_name = e.nome "
             "AND replace(lower(c.full_data_type), ' ', '') = e.tipo",
         ),
-        Check(name, "nao_vazia", f"SELECT CASE WHEN count(*) = 0 THEN 1 ELSE 0 END FROM {table}"),
+        Check(
+            name,
+            "nao_vazia",
+            f"SELECT CASE WHEN count(*) = 0 AND ({contract.nao_vazia_se.replace('{gold}', gold)}) "
+            f"THEN 1 ELSE 0 END FROM {table}",
+        ),
         Check(
             name,
             "chave_unica",
