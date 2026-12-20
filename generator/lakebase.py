@@ -123,10 +123,12 @@ TABLES: dict[str, str] = {
 }
 
 # Indexes that keep the stage 1 watermark extraction cheap.
-INDEXES = [
-    f"CREATE INDEX IF NOT EXISTS {t}_updated_at_idx ON {{schema}}.{t} (updated_at)"
+# index name -> DDL. Created only when missing: CREATE INDEX (even with IF NOT EXISTS)
+# requires owning the table, and the CI role writes to tables another role may own.
+INDEXES = {
+    f"{t}_updated_at_idx": f"CREATE INDEX {t}_updated_at_idx ON {{schema}}.{t} (updated_at)"
     for t in ("clientes", "propostas", "contratos", "parcelas", "pagamentos", "eventos_cobranca")
-]
+}
 
 PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
     "clientes": ("cliente_id",),
@@ -174,8 +176,12 @@ def create_schema(conn: psycopg.Connection, schema: str) -> None:
         conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
         for ddl in TABLES.values():
             conn.execute(_with_schema(ddl, schema))
-        for ddl in INDEXES:
-            conn.execute(_with_schema(ddl, schema))
+        for name, ddl in INDEXES.items():
+            exists = conn.execute(
+                "SELECT to_regclass(%s) IS NOT NULL", (f'"{schema}"."{name}"',)
+            ).fetchone()[0]
+            if not exists:
+                conn.execute(_with_schema(ddl, schema))
 
 
 def drop_schema(conn: psycopg.Connection, schema: str) -> None:
