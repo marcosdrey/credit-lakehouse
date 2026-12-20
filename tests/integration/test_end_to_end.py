@@ -1,9 +1,9 @@
 """End to end: the whole daily job, from the generator to the quality tests.
 
 Runs the sandbox copy of the job, rebuilt from the local code and emptied first
-(tests/sandbox.py), with a small seed: 100 customers,
-10 days crossing the January close. This is the integration test the CI runs on every
-pull request, so it is kept to a single run (Free Edition quota).
+(tests/sandbox.py), with a small seed: 100 customers, 35 days crossing the January close
+(the first installments are paid in early February). This is the integration test the CI
+runs on every pull request, so it is kept to a single run (Free Edition quota).
 
     DATABRICKS_CONFIG_PROFILE=credit-lakehouse uv run pytest tests/integration/test_end_to_end.py \
         -m integration -s
@@ -19,7 +19,7 @@ from tests.sandbox import gold_fingerprint
 
 pytestmark = pytest.mark.integration
 
-START, DAYS, CUSTOMERS = "2024-01-25", "10", "100"
+START, DAYS, CUSTOMERS = "2024-01-01", "35", "100"
 
 
 @pytest.fixture(scope="module")

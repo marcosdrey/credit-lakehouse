@@ -23,7 +23,7 @@ from __future__ import annotations
 import calendar
 from datetime import date
 
-from pyspark.sql import Column, DataFrame
+from pyspark.sql import Column, DataFrame, Window
 from pyspark.sql import functions as F  # noqa: N812
 
 from credit_lakehouse.gold.catalog import UNKNOWN_KEY, delinquency_band_sql, risk_stage_sql
@@ -165,7 +165,19 @@ def vintages(contratos: DataFrame) -> DataFrame:
 
 
 def customer_versions(historico: DataFrame) -> DataFrame:
-    """silver.clientes_historico (AUTO CDC SCD 2) -> dim_cliente rows with surrogate keys."""
+    """silver.clientes_historico (AUTO CDC SCD 2) -> dim_cliente rows with surrogate keys.
+
+    The history only starts when the pipeline first sees a customer. A customer who
+    changed before that first load has a first version starting at the change, and the
+    months before it would find no version. As usual in Kimball, the **first** version
+    of each customer is valid from the registration date (``data_cadastro``). The
+    surrogate key still hashes the original ``__START_AT``, so it never changes.
+    """
+    first = F.row_number().over(Window.partitionBy("cliente_id").orderBy("__START_AT")) == 1
+    registered = F.col("data_cadastro").cast("timestamp")
+    valid_from = F.when(
+        first & registered.isNotNull(), F.least(F.col("__START_AT"), registered)
+    ).otherwise(F.col("__START_AT"))
     return historico.select(
         customer_version_key(F.col("cliente_id"), F.col("__START_AT")).alias("sk_cliente"),
         "cliente_id",
@@ -176,7 +188,7 @@ def customer_versions(historico: DataFrame) -> DataFrame:
         "segmento",
         "agencia",
         "data_cadastro",
-        F.col("__START_AT").alias("valido_de"),
+        valid_from.alias("valido_de"),
         F.col("__END_AT").alias("valido_ate"),
         F.col("__END_AT").isNull().alias("versao_atual"),
     )

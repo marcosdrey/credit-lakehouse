@@ -64,6 +64,21 @@ def task_output(w, run, task_key: str) -> dict:
     return json.loads(line)
 
 
+def run_and_wait_any(w, job_id: int, params: dict, timeout_s: int = 5400):
+    """Start the job and wait for the end, failed or not (run_now_and_wait raises when a
+    task fails: the run ends as INTERNAL_ERROR)."""
+    import time
+
+    run_id = w.jobs.run_now(job_id=job_id, job_parameters=params).response.run_id
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        run = w.jobs.get_run(run_id)
+        if run.state.life_cycle_state.value in ("TERMINATED", "INTERNAL_ERROR", "SKIPPED"):
+            return run
+        time.sleep(20)
+    raise TimeoutError(f"run {run_id} still running after {timeout_s}s")
+
+
 @pytest.fixture(scope="module")
 def scenario(sandbox_env):
     from credit_lakehouse.quality.contracts import load_contracts, run_checks
@@ -104,7 +119,7 @@ def scenario(sandbox_env):
         customers=CUSTOMERS,
         falhar_apos="fct_carteira_mensal",
     )
-    failed = w.jobs.run_now_and_wait(job_id=env.job_id, job_parameters=params)
+    failed = run_and_wait_any(w, env.job_id, params)
     log["3_estado_falha"] = {
         t.task_key: t.state.result_state.value if t.state.result_state else None
         for t in failed.tasks

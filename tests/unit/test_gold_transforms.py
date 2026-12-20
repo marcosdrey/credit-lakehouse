@@ -232,3 +232,39 @@ def test_reconciliation_statuses_right_after_the_close(spark):
 def test_a_late_posting_older_than_the_window_is_a_divergence(spark):
     r = _reconcile(spark, date(2024, 3, 20))  # every late payment should have arrived
     assert r[2] == ("DIVERGENTE", None)
+
+
+HISTORICO = "cliente_id INT, tipo_pessoa STRING, cpf_cnpj STRING, nome STRING, renda_mensal DECIMAL(14,2), segmento STRING, agencia STRING, data_cadastro DATE, __START_AT TIMESTAMP, __END_AT TIMESTAMP"  # noqa: E501
+
+
+def test_first_version_is_valid_from_the_registration_date(spark):
+    """A customer first seen after a change still has a version in the months before."""
+    t1, t2 = datetime(2024, 2, 18, 13), datetime(2024, 3, 10, 9)
+    historico = spark.createDataFrame(
+        [
+            (154, "PF", "1", "A", D(10320), "Prime", "0001", date(2022, 5, 1), t1, t2),
+            (154, "PF", "1", "A", D(12000), "Prime", "0002", date(2022, 5, 1), t2, None),
+        ],
+        HISTORICO,
+    )
+    from pyspark.sql import functions as F  # noqa: N812
+
+    # compare as text formatted by Spark: Connect returns timestamps in the local timezone
+    versions = T.customer_versions(historico).withColumn(
+        "de", F.date_format("valido_de", "yyyy-MM-dd HH:mm")
+    )
+    rows = {r["valido_ate"] is None: r for r in versions.collect()}
+    first, current = rows[False], rows[True]
+    assert first["de"] == "2022-05-01 00:00"  # stretched back to the registration
+    original = historico.where("__END_AT IS NULL").select(
+        F.date_format("__START_AT", "yyyy-MM-dd HH:mm")
+    )
+    assert current["de"] == original.first()[0]  # later versions untouched
+    # the surrogate key still hashes the original start, so it is stable
+    keys = T.customer_versions(historico).select("sk_cliente").collect()
+    expected = historico.select(T.customer_version_key("cliente_id", "__START_AT")).collect()
+    assert sorted(k[0] for k in keys) == sorted(e[0] for e in expected)
+    # a January contract now finds the first version
+    fact = spark.createDataFrame([(154, JAN)], "cliente_id INT, data_referencia DATE")
+    linked = T.with_customer_version(fact, T.customer_versions(historico), "data_referencia")
+    assert linked.first()["sk_cliente"] == first["sk_cliente"]

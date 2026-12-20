@@ -171,3 +171,26 @@ def test_a_rule_must_have_exactly_one_kind():
                 "regras": [{"nome": "r", "descricao": "d", "expressao": "1", "sql": "x"}],
             }
         )  # fmt: skip
+
+
+def test_quality_task_raises_when_a_check_fails(monkeypatch):
+    """A python_wheel_task ignores the return value: failing must raise."""
+    from credit_lakehouse.quality import main as qmain
+
+    class FakeSpark:
+        def sql(self, _):
+            class R:
+                def first(self):
+                    return [1]
+
+            return R()
+
+    class Builder:
+        def getOrCreate(self):  # noqa: N802 (Spark API name)
+            return FakeSpark()
+
+    import pyspark.sql
+
+    monkeypatch.setattr(pyspark.sql.SparkSession, "builder", Builder(), raising=False)
+    with pytest.raises(qmain.QualityCheckError, match="FALHOU"):
+        qmain.main(["--catalog", "c", "--schema", "s"])
