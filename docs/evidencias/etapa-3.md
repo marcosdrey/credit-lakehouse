@@ -103,4 +103,11 @@ job timeout_s 14400 max_concurrent_runs 1
 
 ## CI e CD
 
-_(preenchido depois do merge)_
+- **CI do PR #8** (run 50671601445): ruff, 127 testes unitários (com Spark), `bundle validate` dev e prod e o teste de integração de ponta a ponta no sandbox `ci` do service principal: `4 passed in 366.23s`.
+- **CD depois do #8** (run 50672538029): **falhou**. (1) O pipeline de dev, que já existia, recusou trocar a `dim_cliente` de streaming table para materialized view (`CANNOT_CHANGE_DATASET_TYPE`). Com autorização do Marcos, a tabela antiga foi apagada nos dois deploys de dev, e o pipeline passou na tentativa seguinte. (2) `testes_qualidade` falhou com `TABLE_OR_VIEW_NOT_FOUND`: o mundo de dev estava em 2024-01-05, sem mês fechado, e as tabelas da Gold não existiam. A barreira de qualidade funcionou: o job falhou.
+- **Correção no PR #9**: a `gold_incremental` cria as tabelas vazias e cada contrato declara `nao_vazia_se`. CI verde (run 50675557493).
+- **CD depois do #9** (run 50676698238): **success**. Job `[dev credit_lakehouse_ci] credit-lakehouse-daily`, execução 7542150309534, as 7 tarefas `SUCCESS` na primeira tentativa:
+  - `gold_incremental`: `{"data_corte": "2024-01-06", "meses_novos": [], "meses_reprocessados": [], "linhas": {"parametros_risco": 5}}`
+  - `testes_qualidade`: `OK: 30 verificações, nenhuma violação`
+  - agendamento: `0 0 6 * * ?` (America/Sao_Paulo), `PAUSED` em dev.
+- **Achado na conferência:** no deploy do CD, `email_notifications` ficou vazio. O padrão de `alert_email` é a identidade que faz o deploy, e a do service principal não é um e-mail. O e-mail agora vem da variável `ALERT_EMAIL` do GitHub (`BUNDLE_VAR_alert_email`), e o release para prod falha se ela não estiver definida.

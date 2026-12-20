@@ -40,7 +40,9 @@ variables:
     description: Base seed of the generator (same seed, same numbers)
     default: "42"
   alert_email:
-    description: Who receives the failure e-mail of the daily job (not a secret)
+    description: >-
+      Who receives the failure e-mail of the daily job. CD and release pass it from the
+      ALERT_EMAIL GitHub variable (BUNDLE_VAR_alert_email), so it stays out of the repo
     default: ${workspace.current_user.userName}
   schedule_pause_status:
     description: PAUSED or UNPAUSED. Dev keeps the daily schedule paused to save quota

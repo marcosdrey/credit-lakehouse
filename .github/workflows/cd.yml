@@ -20,11 +20,19 @@ jobs:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      # Who gets the failure e-mail of the job (GitHub variable, kept out of the repo).
+      # Without it the bundle falls back to the deploying identity, which for the CI
+      # service principal is not an e-mail address: no alert would be sent.
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
       - uses: databricks/setup-cli@main
       - name: Deploy bundle to dev
-        run: databricks bundle deploy -t dev
+        run: |
+          if [ -n "$ALERT_EMAIL" ]; then export BUNDLE_VAR_alert_email="$ALERT_EMAIL"; fi
+          databricks bundle deploy -t dev
       - name: Run the daily job end to end
-        run: databricks bundle run -t dev diario
+        run: |
+          if [ -n "$ALERT_EMAIL" ]; then export BUNDLE_VAR_alert_email="$ALERT_EMAIL"; fi
+          databricks bundle run -t dev diario
