@@ -26,5 +26,5 @@ jobs:
       - uses: databricks/setup-cli@main
       - name: Deploy bundle to dev
         run: databricks bundle deploy -t dev
-      - name: Run the generator job end to end
-        run: databricks bundle run -t dev gerador
+      - name: Run the daily job end to end
+        run: databricks bundle run -t dev diario

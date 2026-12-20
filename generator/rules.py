@@ -1,4 +1,4 @@
-"""Business rules 1 to 6 of the fictional credit core.
+"""Business rules 1 to 11 of the fictional credit core (rule 12 lives in ``dirt.py``).
 
 All rules are didactic and public. None of them comes from a real bank.
 
@@ -9,6 +9,14 @@ All rules are didactic and public. None of them comes from a real bank.
 5. Approval: refused when the installment exceeds 30% of income or the score is
    below the product minimum. Refusals are recorded.
 6. Installment: Price table (French amortization), PMT = PV * i / (1 - (1 + i)^-n).
+7. Payment: the chance of paying late depends on score and product (payroll loans are
+   almost never late); delinquency moves through bands and the customer may pay again.
+8. Renegotiation: a contract 60+ days late may become a new, longer contract linked
+   to the original one.
+9. Risk stage (didactic, inspired by CMN Resolution 4,966): 1 up to 30 days late,
+   2 from 31 to 90, 3 above 90.
+10. Registration change: about 2% of customers change income, segment or branch per month.
+11. Seasonality: more lending in December, less in January.
 """
 
 from __future__ import annotations
@@ -242,3 +250,112 @@ def approval_decision(
     if installment > monthly_income * MAX_INCOME_COMMITMENT:
         return REFUSAL_INCOME
     return None
+
+
+# --- Rule 7: payment and delinquency ---------------------------------------------
+
+# Monthly chance that an installment is paid late, for a customer with score 700.
+LATE_BASE: dict[str, float] = {
+    "CONSIGNADO": 0.004,  # deducted from payroll: almost never late
+    "VEICULO": 0.05,
+    "CAPITAL_GIRO": 0.06,
+    "CREDITO_PESSOAL": 0.09,
+}
+LATE_SCORE_PIVOT = 700
+LATE_MAX_PROBABILITY = 0.6
+
+# When an installment is late: delay band (first day, last day) and its weight.
+# ``None`` means the customer stops paying (default) and never pays this installment
+# nor any later one, unless the contract is renegotiated (rule 8).
+DELAY_BANDS: tuple[tuple[tuple[int, int] | None, float], ...] = (
+    ((1, 30), 0.55),
+    ((31, 60), 0.20),
+    ((61, 90), 0.10),
+    (None, 0.15),
+)
+EARLY_PAYMENT_MAX_DAYS = 5
+
+DELINQUENCY_BANDS = ("EM_DIA", "1-30", "31-60", "61-90", "90+")
+
+
+def late_probability(product_code: str, score: int) -> float:
+    """Base chance of the product, scaled up as the score drops below the pivot."""
+    factor = 1 + 2 * (LATE_SCORE_PIVOT - score) / 400
+    factor = max(0.3, min(3.0, factor))
+    return min(LATE_BASE[product_code] * factor, LATE_MAX_PROBABILITY)
+
+
+def draw_delay(rng: random.Random) -> int | None:
+    """Days late of one late installment, or ``None`` when the customer defaults."""
+    u = rng.random()
+    acc = 0.0
+    for band, weight in DELAY_BANDS:
+        acc += weight
+        if u < acc:
+            return None if band is None else rng.randint(*band)
+    return None
+
+
+def delinquency_band(days_late: int) -> str:
+    if days_late <= 0:
+        return "EM_DIA"
+    if days_late <= 30:
+        return "1-30"
+    if days_late <= 60:
+        return "31-60"
+    if days_late <= 90:
+        return "61-90"
+    return "90+"
+
+
+# --- Rule 8: renegotiation -------------------------------------------------------
+
+RENEGOTIATION_TRIGGER_DAYS = 60
+RENEGOTIATION_PROBABILITY = 0.4
+RENEGOTIATION_EXTRA_TERM = 12
+RENEGOTIATION_MAX_TERM = 120
+
+
+def renegotiated_term(remaining_installments: int) -> int:
+    """The new contract is always longer than what was left of the original one."""
+    return min(remaining_installments + RENEGOTIATION_EXTRA_TERM, RENEGOTIATION_MAX_TERM)
+
+
+# --- Rule 9: risk stage ----------------------------------------------------------
+
+
+def risk_stage(days_late: int) -> int:
+    """Didactic stage inspired by CMN Resolution 4,966 (not a real risk model)."""
+    if days_late <= 30:
+        return 1
+    if days_late <= 90:
+        return 2
+    return 3
+
+
+# --- Rule 10: registration change ------------------------------------------------
+
+MONTHLY_CHANGE_RATE = 0.02
+INCOME_CHANGE_PROBABILITY = 0.8  # otherwise only the branch changes
+BRANCH_CHANGE_PROBABILITY = 0.3  # when the income changes, the branch may change too
+INCOME_CHANGE_SIGMA = 0.25
+
+
+def daily_change_rate(n_customers: int) -> float:
+    """Expected registration changes per day so that about 2% change per month."""
+    return n_customers * MONTHLY_CHANGE_RATE * 12 / 365
+
+
+def changed_income(rng: random.Random, income: Decimal, person_type: str) -> Decimal:
+    floor = PF_INCOME_FLOOR if person_type == "PF" else PJ_REVENUE_FLOOR
+    value = float(income) * rng.lognormvariate(0.0, INCOME_CHANGE_SIGMA)
+    return money(max(value, floor))
+
+
+# --- Rule 11: seasonality --------------------------------------------------------
+
+SEASONALITY: dict[int, float] = {1: 0.7, 12: 1.4}
+
+
+def seasonality_factor(month: int) -> float:
+    return SEASONALITY.get(month, 1.0)

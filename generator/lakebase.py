@@ -8,7 +8,7 @@ Docs: https://docs.databricks.com/aws/en/oltp/projects/authentication
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, fields
 from datetime import date, timedelta
 
@@ -16,16 +16,20 @@ import psycopg
 from psycopg import sql
 
 from generator.simulate import (
-    Cliente,
-    Contrato,
+    PRIMARY_KEYS,
+    ROW_TYPES,
+    TABLE_ORDER,
     DayBatch,
-    Parcela,
-    Proposta,
     SimConfig,
+    SimState,
     generate_customers,
     rows_fingerprint,
     simulate_day,
+    state_from_tables,
 )
+
+# Writes one monthly file: (path relative to the landing volume, CSV text).
+FileWriter = Callable[[str, str], None]
 
 TABLES: dict[str, str] = {
     "sim_relogio": """
@@ -130,16 +134,6 @@ INDEXES = {
     for t in ("clientes", "propostas", "contratos", "parcelas", "pagamentos", "eventos_cobranca")
 }
 
-PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
-    "clientes": ("cliente_id",),
-    "propostas": ("proposta_id",),
-    "contratos": ("contrato_id",),
-    "parcelas": ("contrato_id", "numero_parcela"),
-}
-
-ROW_TYPES = {"clientes": Cliente, "propostas": Proposta, "contratos": Contrato, "parcelas": Parcela}
-
-
 # --- Connection ------------------------------------------------------------------
 
 
@@ -215,41 +209,51 @@ def upsert(conn: psycopg.Connection, schema: str, table: str, rows: Sequence[obj
 
 
 def write_batch(conn: psycopg.Connection, schema: str, batch: DayBatch) -> None:
-    upsert(conn, schema, "propostas", batch.propostas)
-    upsert(conn, schema, "contratos", batch.contratos)
-    upsert(conn, schema, "parcelas", batch.parcelas)
+    for table in TABLE_ORDER:  # foreign-key order
+        upsert(conn, schema, table, getattr(batch, table))
 
 
 # --- Reads -----------------------------------------------------------------------
 
 
-def read_rows(conn: psycopg.Connection, schema: str, table: str) -> list[dict]:
+# Rows that matter to rebuild the simulation state (see ``state_from_tables``).
+_ACTIVE = "SELECT contrato_id FROM {schema}.contratos WHERE status = 'ATIVO'"
+STATE_FILTERS = {
+    "clientes": "",
+    "contratos": "WHERE status = 'ATIVO'",
+    "parcelas": f"WHERE contrato_id IN ({_ACTIVE})",
+    "propostas": "WHERE proposta_id IN "
+    "(SELECT proposta_id FROM {schema}.contratos WHERE status = 'ATIVO')",
+}
+
+
+def read_rows(conn: psycopg.Connection, schema: str, table: str, where: str = "") -> list[dict]:
     cols = [f.name for f in fields(ROW_TYPES[table])]
-    query = sql.SQL("SELECT {cols} FROM {tbl}").format(
-        cols=sql.SQL(", ").join(map(sql.Identifier, cols)), tbl=sql.Identifier(schema, table)
+    query = sql.SQL("SELECT {cols} FROM {tbl} " + where).format(
+        cols=sql.SQL(", ").join(map(sql.Identifier, cols)),
+        tbl=sql.Identifier(schema, table),
+        schema=sql.Identifier(schema),
     )
     with conn.cursor() as cur:
         cur.execute(query)
-        return [dict(zip(cols, rec, strict=True)) for rec in cur.fetchall()]
+        rows = [dict(zip(cols, rec, strict=True)) for rec in cur.fetchall()]
+    if table == "clientes":  # CHAR(2) comes back padded
+        for r in rows:
+            r["tipo_pessoa"] = r["tipo_pessoa"].strip()
+    return rows
 
 
-def read_customers(conn: psycopg.Connection, schema: str) -> dict[int, Cliente]:
-    rows = read_rows(conn, schema, "clientes")
-    customers = {}
-    for r in rows:
-        r["tipo_pessoa"] = r["tipo_pessoa"].strip()
-        customers[r["cliente_id"]] = Cliente(**r)
-    return customers
+def load_state(conn: psycopg.Connection, schema: str, config: SimConfig) -> SimState:
+    """Customers, active contracts and their installments, as stored right now."""
+    tables = {t: read_rows(conn, schema, t, where) for t, where in STATE_FILTERS.items()}
+    return state_from_tables(config, tables)
 
 
 def fingerprint(conn: psycopg.Connection, schema: str) -> dict[str, dict[str, object]]:
     """Row count and order-independent hash of every generated table."""
     result = {}
-    for table in ROW_TYPES:
+    for table in TABLE_ORDER:
         rows = read_rows(conn, schema, table)
-        if table == "clientes":
-            for r in rows:
-                r["tipo_pessoa"] = r["tipo_pessoa"].strip()
         result[table] = {"rows": len(rows), "sha256": rows_fingerprint(rows)}
     return result
 
@@ -282,11 +286,19 @@ def initialize(conn: psycopg.Connection, schema: str, config: SimConfig) -> None
         _save_clock(conn, schema, config, config.start_date - timedelta(days=1))
 
 
-def run(conn: psycopg.Connection, schema: str, config: SimConfig, n_days: int) -> list[date]:
+def run(
+    conn: psycopg.Connection,
+    schema: str,
+    config: SimConfig,
+    n_days: int,
+    write_file: FileWriter | None = None,
+) -> list[date]:
     """Advance the simulated clock ``n_days`` days, one transaction per day.
 
     If a run dies in the middle of a day, that day's transaction is rolled back and
-    the clock is not moved, so the next run simulates the same day again.
+    the clock is not moved, so the next run simulates the same day again. Monthly
+    files are written *before* the day commits; rewriting them on a retry produces
+    the same bytes, because the simulation is deterministic.
     """
     clock = read_clock(conn, schema)
     if clock is None:
@@ -298,11 +310,15 @@ def run(conn: psycopg.Connection, schema: str, config: SimConfig, n_days: int) -
             f"schema {schema} was generated with seed={seed}, start={start}; "
             f"refusing to continue with seed={config.seed}, start={config.start_date}"
         )
-    customers = read_customers(conn, schema)
+    state = load_state(conn, schema, config)
     done = []
     for _ in range(n_days):
         day = last + timedelta(days=1)
-        batch = simulate_day(config, day, customers)
+        batch = simulate_day(config, day, state)
+        if batch.arquivos and write_file is None:
+            raise ValueError(f"{day} closes a month: a landing path for the files is required")
+        for path, content in batch.arquivos.items():
+            write_file(path, content)
         with conn.transaction():
             write_batch(conn, schema, batch)
             _save_clock(conn, schema, config, day)
@@ -311,7 +327,7 @@ def run(conn: psycopg.Connection, schema: str, config: SimConfig, n_days: int) -
     return done
 
 
-def counts(conn: psycopg.Connection, schema: str, tables: Iterable[str] = ROW_TYPES) -> dict:
+def counts(conn: psycopg.Connection, schema: str, tables: Iterable[str] = TABLE_ORDER) -> dict:
     out = {}
     for t in tables:
         q = sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(schema, t))

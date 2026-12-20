@@ -30,6 +30,7 @@ Como reproduzir:
 | Databricks Apps lendo o Lakebase | não testado ainda | o schema do bundle traz `postgres` (branch, database, permission) como recurso de app; o teste prático fica para a etapa 5, para não gastar uma das 3 vagas de app com um app vazio | app lendo a Gold pelo SQL warehouse |
 
 Achados que não estavam no checklist:
+- (etapa 1, 20/12/2026) O metastore aceita no máximo **50 Volumes no total**, somando todos os catálogos da conta. O erro é `Cannot create 1 Volume(s) in Metastore ... (estimated count: 53, limit: 50)`. Nesta conta, outros projetos já ocupam mais de 40. O bundle usa 2 Volumes por deploy (`landing/arquivos` e `bronze/autoloader`), e os testes de aceite não criam nenhum (usam subpastas `_tests/` nos Volumes do bundle). Volumes apagados continuam na contagem por um tempo: com 44 visíveis, a contagem estimada ficou em 53 depois de os testes criarem e apagarem 8.
 - Cada branch do Lakebase tem limite de **512 MB** (`branch_logical_size_limit_bytes: 536870912`). O volume do gerador fica em torno de 30 MB por ano simulado.
 - A CLI v0.298 não tinha `postgres_catalogs`; a v1.x tem. O bundle exige `databricks_cli_version >= 1.30.0`.
 

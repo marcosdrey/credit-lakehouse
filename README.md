@@ -2,8 +2,9 @@
 
 A fictional bank's credit data platform, built end to end on the **Databricks Free Edition** at zero cost.
 
-A deterministic simulator plays the role of a credit core system: every day it writes new customers'
-proposals, contracts and installments into **Lakebase** (Databricks-managed Postgres). A lakehouse
+A deterministic simulator plays the role of a credit core system: every day it writes proposals,
+contracts, installments, payments, renegotiations and collection events into **Lakebase**
+(Databricks-managed Postgres), and drops monthly bureau and market-registry files into a volume. A lakehouse
 pipeline turns that movement into portfolio by vintage, delinquency and expected-loss provisioning,
 served in a dashboard and an app.
 
@@ -36,6 +37,19 @@ See [`docs/status.md`](docs/status.md). Stage-by-stage study guides (in Portugue
 - Lakebase credit core and the generator with business rules 1 to 6 (profile, score, products, rate,
   approval, Price amortization table).
 
+## Stage 1 — Ingestion
+
+- Generator rules 7 to 12: payments and delinquency bands, renegotiation linked to the original
+  contract, didactic risk stage, ~2% monthly registration changes, seasonality and deliberate dirt
+  (masked CPFs, two date formats, duplicates, late-posted and orphan payments, a new file column).
+- Monthly CSV files (`bureau_mensal`, `scr_mercado_mensal`) written to a UC volume at each month close.
+- Bronze from Lakebase: incremental extraction by `updated_at` watermark + `MERGE` by primary key;
+  the watermark moves only after the merge, so a crash in between only causes a harmless re-read.
+- Bronze from files: Auto Loader with `availableNow`, schema hints and `addNewColumns` evolution.
+- One daily Lakeflow Job: `ddl → simular → (extrair_lakebase ‖ ingerir_arquivos)`.
+- Proven by `tests/acceptance/test_etapa_1.py`: running ingestion twice duplicates nothing,
+  including after a simulated crash. See `docs/adr/0005`.
+
 ## Running it
 
 Prerequisites: `uv`, the Databricks CLI (>= 1.30), a Databricks Free Edition workspace and a CLI profile.
@@ -55,7 +69,7 @@ DATABRICKS_CONFIG_PROFILE=<profile> uv run python tools/bootstrap.py --ci-sp-app
 
 # 2. Everything else, per environment
 databricks bundle deploy -t dev
-databricks bundle run -t dev gerador
+databricks bundle run -t dev diario
 ```
 
 Production is deployed only by the release workflow (tag `v*` + manual approval).
@@ -65,7 +79,7 @@ Production is deployed only by the release workflow (tag `v*` + manual approval)
 ```mermaid
 flowchart LR
     PR[Pull request] -->|CI: ruff, pytest, bundle validate| M[main]
-    M -->|CD: deploy dev + run generator| D[dev]
+    M -->|CD: deploy dev + run daily job| D[dev]
     T[tag v*] -->|approval in GitHub environment prod| P[prod]
 ```
 

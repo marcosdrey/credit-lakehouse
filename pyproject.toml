@@ -12,6 +12,7 @@ dependencies = [
 
 [project.scripts]
 credit-generator = "generator.main:main"
+credit-ingest = "credit_lakehouse.ingestion.main:main"
 
 [dependency-groups]
 dev = [
