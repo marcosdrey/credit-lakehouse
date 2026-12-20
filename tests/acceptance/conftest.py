@@ -25,14 +25,24 @@ LAKEBASE_CATALOG = "credit_core_dev"
 SEED = "42"
 
 
-def bundle_job_id(key: str = "diario") -> int:
+def bundle_resources() -> dict:
     out = subprocess.run(
         ["databricks", "bundle", "summary", "-t", "dev", "-o", "json"],
         check=True,
         capture_output=True,
         text=True,
     ).stdout
-    return int(json.loads(out)["resources"]["jobs"][key]["id"])
+    return json.loads(out)["resources"]
+
+
+def bundle_job_id(key: str = "diario") -> int:
+    return int(bundle_resources()["jobs"][key]["id"])
+
+
+def bundle_volume_path(key: str) -> str:
+    """Path of a volume deployed by the bundle, e.g. /Volumes/credit_dev/<schema>/arquivos."""
+    v = bundle_resources()["volumes"][key]
+    return f"/Volumes/{v['catalog_name']}/{v['schema_name']}/{v['name']}"
 
 
 @pytest.fixture(scope="session")
@@ -46,27 +56,32 @@ def workspace():
 
 @dataclass
 class Disposable:
-    """One isolated environment: Lakebase schema + UC schema with one volume.
+    """One isolated environment: a Lakebase schema, a UC schema for the Bronze tables,
+    and ``_tests/<name>`` folders inside the volumes the bundle already deployed.
 
-    One volume (with landing/ and autoloader/ folders) instead of two: the Free Edition
-    metastore allows only 50 volumes in total, shared with every other project.
+    No volume is created: the Free Edition metastore allows 50 volumes in total, shared
+    with every other project, and dropped volumes keep counting for a while.
     """
 
     workspace: object
     name: str
     job_id: int
-    with_volume: bool = True
+    with_files: bool = True
 
     @property
     def landing_path(self) -> str:
-        return f"/Volumes/{CATALOG}/{self.name}/dados/landing"
+        return f"{bundle_volume_path('arquivos')}/_tests/{self.name}"
+
+    @property
+    def autoloader_path(self) -> str:
+        return f"{bundle_volume_path('autoloader')}/_tests/{self.name}"
 
     def params(self, **extra: str) -> dict[str, str]:
         return {
             "schema": self.name,
             "bronze_schema": self.name,
             "landing_path": self.landing_path,
-            "autoloader_path": f"/Volumes/{CATALOG}/{self.name}/dados/autoloader",
+            "autoloader_path": self.autoloader_path,
             "seed": SEED,
             **extra,
         }
@@ -84,17 +99,9 @@ class Disposable:
         return run_sql(self.workspace, statement)
 
     def create(self) -> None:
-        from databricks.sdk.service.catalog import VolumeType
-
-        w = self.workspace
-        w.schemas.create(name=self.name, catalog_name=CATALOG, comment="acceptance test")
-        if self.with_volume:
-            w.volumes.create(
-                catalog_name=CATALOG,
-                schema_name=self.name,
-                name="dados",
-                volume_type=VolumeType.MANAGED,
-            )
+        self.workspace.schemas.create(
+            name=self.name, catalog_name=CATALOG, comment="acceptance test"
+        )
 
     def drop(self) -> None:
         """Drop both copies; tolerant of a copy that was never created."""
@@ -108,6 +115,26 @@ class Disposable:
         finally:
             with contextlib.suppress(NotFound):
                 self.workspace.schemas.delete(f"{CATALOG}.{self.name}", force=True)
+            if self.with_files:
+                for folder in (self.landing_path, self.autoloader_path):
+                    delete_folder(self.workspace, folder)
+
+
+def delete_folder(w, path: str) -> None:
+    """Recursive delete through the Files API (only used on _tests/ folders)."""
+    from databricks.sdk.errors import NotFound
+
+    assert "/_tests/" in path, path
+    try:
+        entries = list(w.files.list_directory_contents(path))
+    except NotFound:
+        return
+    for entry in entries:
+        if entry.is_directory:
+            delete_folder(w, entry.path.rstrip("/"))
+        else:
+            w.files.delete(entry.path)
+    w.files.delete_directory(path)
 
 
 def run_sql(w, statement: str) -> list[list]:

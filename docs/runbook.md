@@ -24,4 +24,4 @@ Cada entrada: sintoma → onde olhar → causa → correção.
 
 - **Onde olhar:** setup dos testes de aceite (`Disposable.create`) ou o `bundle deploy`.
 - **Causa:** a Free Edition permite no máximo **50 Volumes no metastore inteiro**, somando todos os catálogos da conta, inclusive os de outros projetos. Volumes apagados há pouco ainda podem entrar na contagem estimada por alguns minutos.
-- **Correção:** os testes usam um Volume só por ambiente descartável, e só quando precisam de arquivos. Se o limite for atingido mesmo assim, liste os Volumes (`w.volumes.list` por catálogo e schema) e peça ao dono para apagar os que não usa mais. Nunca apague Volumes de outros projetos sem autorização.
+- **Correção:** os testes de aceite não criam Volumes: usam subpastas `_tests/<nome>` dentro dos Volumes do bundle. Volumes apagados continuam contando por um tempo, então apagar não libera a vaga na hora. Se o limite for atingido mesmo assim, liste os Volumes (`w.volumes.list` por catálogo e schema) e peça ao dono para apagar os que não usa mais. Nunca apague Volumes de outros projetos sem autorização.

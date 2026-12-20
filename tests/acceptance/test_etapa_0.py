@@ -32,8 +32,8 @@ def two_runs(workspace):
 
     job_id = bundle_job_id()
     tag = uuid.uuid4().hex[:6]
-    # 5 days from January 1st close no month, so no volume is needed for files.
-    envs = [Disposable(workspace, f"tmp_accept_{tag}_{x}", job_id, with_volume=False) for x in "ab"]
+    # 5 days from January 1st close no month, so no files are written.
+    envs = [Disposable(workspace, f"tmp_accept_{tag}_{x}", job_id, with_files=False) for x in "ab"]
     results = {}
     try:
         for env in envs:
