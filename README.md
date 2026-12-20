@@ -105,6 +105,32 @@ See [`docs/status.md`](docs/status.md). Stage-by-stage study guides (in Portugue
   repaired Gold equals a clean recompute.
 - What to do when the job fails: `docs/runbook.md`.
 
+## Stage 4 — Optimization and governance
+
+- **Measured, not guessed** (`docs/adr/0009`): `tools/perf/benchmark.py` copies the real Gold
+  with a TPC-style **scale factor** (×1000 → 95.2M fact rows, keeping the real file layout), runs
+  five typical queries five times each and reads the query profile metrics from the Query
+  History API (files read/pruned, bytes, task time), with the result cache provably off.
+- The slowest query (delinquency by product and segment) was a shuffled hash join between the
+  monthly fact and a 6M-version SCD 2 dimension, only to fetch `segmento`. Fix: the periodic
+  snapshot now stores the **segment at the reference date** (resolved once at write time):
+  **889 → 667 ms, 632 → 9.9 MB read, task time 1681 → 381 ms**. Tried without gain and kept in
+  the ADR: dimension clustering, statistics, a forced broadcast (slower).
+- `fct_carteira_mensal` uses **liquid clustering** by `(mes_referencia, sk_produto)` (a
+  product query reads 1 file instead of 5) and explicit VACUUM/log retention; predictive
+  optimization (on in this metastore) runs OPTIMIZE, VACUUM and ANALYZE. Existing tables evolve
+  in place (`ADD COLUMNS`, `CLUSTER BY`, `OPTIMIZE FULL`) and the history is recomputed once.
+- **Governance as code** (`docs/adr/0010`): account groups `analistas` (Gold only, PII masked,
+  pilot branches only) and `engenharia` (everything in dev); least-privilege grants (catalog in
+  `tools/bootstrap.py`, Gold schema in the bundle); `dim_cliente` declares **column masks** on
+  CPF/CNPJ and income and a **row filter** by branch (mapping table `governanca.acesso_agencia`)
+  in its pipeline definition; governed tag `pii` on every CPF and income column; **ABAC**
+  policies mask tagged columns in Bronze and Silver, with the job identity excepted so the
+  pipeline never stores masked data.
+- `tests/acceptance/test_etapa_4.py` proves it: the slowest query got faster with fewer files
+  read; a member of `engenharia` sees CPF in clear, the CI service principal (run by CD) sees it
+  masked; the row filter returns only the mapped branches.
+
 ## Running it
 
 Prerequisites: `uv`, the Databricks CLI (>= 1.30), a Databricks Free Edition workspace and a CLI profile.
