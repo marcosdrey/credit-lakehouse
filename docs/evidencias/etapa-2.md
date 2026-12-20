@@ -88,4 +88,17 @@ test_payments_orphan_quarantined_and_late_posting_flagged PASSED
 
 ## 4. Deploy em dev
 
-`databricks bundle deploy -t dev` criou o pipeline `pipeline_silver` e acrescentou a tarefa `silver` ao job. O update manual do pipeline em dev terminou `COMPLETED`: 5.000 clientes na Silver, 1.509 com o CPF/CNPJ mascarado na origem (30%, como a regra 12 injeta) e 5.000 versões vigentes na `dim_cliente`. A execução de ponta a ponta pelo CD fica registrada no PR de fechamento da etapa.
+`databricks bundle deploy -t dev` criou o pipeline `pipeline_silver` e acrescentou a tarefa `silver` ao job. O update manual do pipeline em dev terminou `COMPLETED`: 5.000 clientes na Silver, 1.509 com o CPF/CNPJ mascarado na origem (30%, como a regra 12 injeta) e 5.000 versões vigentes na `dim_cliente`. 
+### CD depois do merge do PR #6
+
+Workflow `CD (dev)`, run 50644855393 (https://github.com/marcosdrey/credit-lakehouse/actions/runs/50644855393), verde em 3m45s. O `bundle deploy` criou `pipelines.pipeline_silver`, e o job `diario` (run 797303517767392, como o service principal do CI) terminou `SUCCESS`:
+
+| Tarefa | Resultado | Duração |
+|---|---|---|
+| ddl | SUCCESS | 28 s |
+| simular | SUCCESS | 18 s |
+| extrair_lakebase | SUCCESS | 64 s |
+| ingerir_arquivos | SUCCESS | 22 s |
+| silver | SUCCESS | 92 s |
+
+O CI do PR #6 rodou os 93 testes unitários sem pular nenhum, inclusive os 6 com Spark via Databricks Connect serverless, autenticados como o service principal (OAuth M2M).
