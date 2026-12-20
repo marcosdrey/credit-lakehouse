@@ -119,6 +119,8 @@ Doc: https://docs.databricks.com/aws/en/oltp/projects/manage-projects
 - tudo o que o CI faz aparece no log como `credit-lakehouse-ci`;
 - revogar é apagar um segredo, sem trocar a senha de ninguém.
 
+**Scopes do segredo.** Um *scope* limita quais famílias de API um segredo pode chamar, por exemplo `jobs` ou `unity-catalog`. É uma segunda camada além das permissões do service principal: mesmo que alguém roube o segredo, só consegue usar as APIs dos scopes marcados. O segredo do CI tem `workspace`, `files`, `jobs`, `pipelines`, `unity-catalog`, `identity`, `postgres`, `sql`, `dashboards` e `apps`, e não tem os de alto privilégio (`access-management`, `authentication`). Doc: https://docs.databricks.com/api/workspace/scopes
+
 Na prática, a CLI lê três variáveis de ambiente: `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` e `DATABRICKS_CLIENT_SECRET`. Os workflows tiram os valores dos secrets do GitHub (`.github/workflows/*.yml`, bloco `env`).
 
 **E a federação OIDC?** Seria ainda melhor, porque não guarda segredo nenhum: o GitHub prova a identidade do workflow com um token assinado. Mas a política de federação precisa do console de conta, que a Free Edition não tem. Fica para o bônus Azure. Detalhes no [ADR 0003](../adr/0003-autenticacao-do-ci-e-promocao.md).
@@ -273,6 +275,9 @@ return psycopg.connect(host=host, ..., user=user, password=credential.token, ssl
   - a política ABAC não achou a tag recém-criada (*"Unknown tag policy key"*). Esperar 30 s pela propagação resolveu;
   - o Genie Agent exige que o id da instrução tenha 32 caracteres hexadecimais. Trocamos `"1"` por `uuid4().hex`.
 - **Escala do valor solicitado.** O valor arredondado para centenas saía como `Decimal('3400')`, e o Postgres devolve `3400.00`. O hash em memória não batia com o do banco. Passar o valor por `money()` resolveu, e o teste de aceite agora compara os dois hashes.
+- **A tela do segredo exigia scope.** A doc diz que um segredo sem scope acessa todas as APIs, mas a interface deste workspace obriga a escolher pelo menos um. Escolhemos a lista mínima que cobre o projeto (ADR 0003). Lição: a doc e a interface podem divergir; vale olhar a tela antes de responder.
+- **Action sem tag de versão maior.** O primeiro CI nem começou: `astral-sh/setup-uv@v10` não existe, porque o projeto só publica versões completas. Fixamos `v10.4.2`.
+- **`must be owner of table clientes` no primeiro CD.** O deploy em dev funcionou, mas a tarefa `ddl` falhou. O schema `credit_core` da branch dev tinha sido criado num deploy local, com o Marcos como dono das tabelas. No Postgres, `CREATE INDEX IF NOT EXISTS` exige ser dono da tabela mesmo quando o índice já existe. O service principal tinha permissão de escrita (pelo papel `databricks_superuser`), mas não de dono. A correção (PR #2) foi criar cada índice só quando `to_regclass` mostra que ele não existe. Registrado em `docs/runbook.md`.
 - **Limite de 512 MB por branch** do Lakebase, descoberto ao criar o projeto. Hoje o volume é de cerca de 30 MB por ano simulado; registrado no ADR 0002.
 
 ## Como provar que funciona
