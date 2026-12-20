@@ -115,6 +115,18 @@ resources:
               - --schema
               - "{{job.parameters.bronze_schema}}"
 
+        # Bronze -> Silver. Free Edition runs one active pipeline per type, and the job
+        # has max_concurrent_runs: 1, so updates never overlap.
+        - task_key: silver
+          depends_on:
+            - task_key: extrair_lakebase
+            - task_key: ingerir_arquivos
+          timeout_seconds: 3600
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.pipeline_silver.id}
+
       environments:
         - environment_key: default
           spec:

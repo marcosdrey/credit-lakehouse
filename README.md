@@ -50,6 +50,26 @@ See [`docs/status.md`](docs/status.md). Stage-by-stage study guides (in Portugue
 - Proven by `tests/acceptance/test_etapa_1.py`: running ingestion twice duplicates nothing,
   including after a simulated crash. See `docs/adr/0005`.
 
+## Stage 2 — Silver
+
+- One Lakeflow pipeline (serverless, triggered) declared in the bundle (`resources/silver.pipeline.yml`),
+  started by the daily job right after ingestion.
+- Lakebase entities: the pipeline streams the Bronze **change data feed** (Bronze is updated by
+  `MERGE`, which would break a plain stream) and applies it with **AUTO CDC**: SCD type 1 in the
+  Silver tables, SCD type 2 in `gold.dim_cliente` (history of income, segment and branch only).
+  Out-of-order changes are resolved by `sequence_by = updated_at`. See `docs/adr/0007`.
+- Monthly files: materialized views with deduplication by customer and month, dates parsed from
+  two formats, the new SCR column typed.
+- Quality: rules as *warn* expectations in a private dataset (metrics in the event log, published as
+  the `_event_log_silver` table), then a clean table and a `<name>_quarentena` table with the reason
+  (invalid CPF/CNPJ, orphan payment, unparseable date, rescued data). See `docs/adr/0006`.
+- CPF/CNPJ check digits validated with native Spark functions only (no Python UDF).
+- Every table and column carries a comment in Unity Catalog.
+- Tests: Spark unit tests through Databricks Connect serverless, an integration test that runs a
+  disposable copy of the pipeline on hand-made Bronze data (including a late change), and
+  `tests/acceptance/test_etapa_2.py`: an income change in Lakebase becomes a new version in
+  `dim_cliente`, a rerun opens none, and the quarantines hold exactly the injected dirt.
+
 ## Running it
 
 Prerequisites: `uv`, the Databricks CLI (>= 1.30), a Databricks Free Edition workspace and a CLI profile.
@@ -57,7 +77,7 @@ Prerequisites: `uv`, the Databricks CLI (>= 1.30), a Databricks Free Edition wor
 ```bash
 uv sync
 uv run ruff check
-uv run pytest                       # unit tests, no workspace needed
+uv run pytest                       # unit tests (Spark ones are skipped without a workspace)
 ```
 
 Provisioning a workspace from scratch takes two steps:

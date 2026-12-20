@@ -25,3 +25,21 @@ Cada entrada: sintoma → onde olhar → causa → correção.
 - **Onde olhar:** setup dos testes de aceite (`Disposable.create`) ou o `bundle deploy`.
 - **Causa:** a Free Edition permite no máximo **50 Volumes no metastore inteiro**, somando todos os catálogos da conta, inclusive os de outros projetos. Volumes apagados há pouco ainda podem entrar na contagem estimada por alguns minutos.
 - **Correção:** os testes de aceite não criam Volumes: usam subpastas `_tests/<nome>` dentro dos Volumes do bundle. Volumes apagados continuam contando por um tempo, então apagar não libera a vaga na hora. Se o limite for atingido mesmo assim, liste os Volumes (`w.volumes.list` por catálogo e schema) e peça ao dono para apagar os que não usa mais. Nunca apague Volumes de outros projetos sem autorização.
+
+## Pipeline Silver falha com `Graph is not topologically sorted. There is a cycle between ...`
+
+- **Onde olhar:** event log do pipeline (aba do update na interface, ou `w.pipelines.list_pipeline_events`), evento `update_progress` com nível `ERROR`.
+- **Causa:** a configuração `credit.bronze_schema` aponta para o mesmo schema em que o pipeline publica a Silver. Então `silver.propostas` lê `bronze.propostas`, que é a própria tabela.
+- **Correção:** Bronze e Silver em schemas diferentes. Os testes usam dois schemas descartáveis (`tests/pipeline_copy.py`); o bundle usa `bronze` e `silver` de `resources/catalog.yml`.
+
+## Pipeline Silver falha com `Py4JSecurityException: Method ... is not whitelisted`
+
+- **Onde olhar:** event log do pipeline, exceção do flow citado em `Failed to analyze flow ...`.
+- **Causa:** dentro de um pipeline, só uma lista fechada de métodos do py4j pode ser chamada. `spark.catalog.tableExists` não está nela (visto em 2026-12-20).
+- **Correção:** não consultar o catálogo no código do pipeline. Para uma fonte que pode não existir ainda, tente ler e capture `AnalysisException` (`bronze_file` em `src/pipelines/silver.py`).
+
+## Pipeline Silver falha no stream de uma tabela Bronze com erro de "update/delete" na fonte
+
+- **Onde olhar:** event log do pipeline, flow de uma tabela do Lakebase (`clientes_validados`, `auto_cdc_*`).
+- **Causa:** a tabela Bronze está sem Change Data Feed (por exemplo, recriada à mão), e o pipeline a lê com `readChangeFeed`. Ou o CDF da versão de onde o stream parou já saiu da retenção.
+- **Correção:** a extração liga o CDF sozinha na próxima execução (`enable_change_data_feed`). Se o ponto de leitura se perdeu, rode um full refresh das tabelas afetadas (`databricks pipelines start-update <id> --full-refresh-selection <tabela>`). O AUTO CDC reconstrói a Silver a partir da Bronze, mas o histórico da `dim_cliente` passa a começar na versão atual de cada cliente. Ver ADR 0007.

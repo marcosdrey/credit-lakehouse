@@ -72,6 +72,21 @@ def watermark_merge(control: str) -> str:
     )
 
 
+CDF_PROPERTY = "delta.enableChangeDataFeed"
+
+
+def enable_change_data_feed(spark, target: str) -> None:
+    """Turn on the Delta change data feed of a Bronze table, once (ADR 0007).
+
+    The Silver pipeline streams the changes (inserts and MERGE updates) from it. The
+    ALTER runs only when the property is missing, so it adds no empty commit per run.
+    https://docs.databricks.com/aws/en/delta/delta-change-data-feed
+    """
+    props = {r["key"]: r["value"] for r in spark.sql(f"SHOW TBLPROPERTIES {target}").collect()}
+    if props.get(CDF_PROPERTY, "false").lower() != "true":
+        spark.sql(f"ALTER TABLE {target} SET TBLPROPERTIES ({CDF_PROPERTY} = true)")
+
+
 def read_watermark(spark, control: str, table: str) -> str | None:
     rows = spark.sql(
         f"SELECT marca_dagua FROM {control} WHERE tabela = :tabela", args={"tabela": table}
@@ -104,6 +119,7 @@ def extract_table(
             .withColumn("_origem", F.lit(""))
             .write.saveAsTable(target)
         )
+    enable_change_data_feed(spark, target)
     previous = read_watermark(spark, control, table)
     if previous is not None:
         # Casting the text to the column's own type avoids any time zone conversion.
