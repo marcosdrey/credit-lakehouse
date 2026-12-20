@@ -20,11 +20,19 @@ jobs:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      # Who gets the failure e-mail of the job. A GitHub variable (not a secret, but kept
+      # out of this public repository); the bundle reads BUNDLE_VAR_<name>.
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
       - uses: databricks/setup-cli@main
       - name: Validate and deploy bundle to prod
         run: |
+          if [ -z "$ALERT_EMAIL" ]; then
+            echo "::error::set the ALERT_EMAIL repository variable: prod must alert on failure"
+            exit 1
+          fi
+          export BUNDLE_VAR_alert_email="$ALERT_EMAIL"
           databricks bundle validate -t prod
           databricks bundle deploy -t prod
