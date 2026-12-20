@@ -65,3 +65,15 @@ O job `credit-lakehouse-daily` manda e-mail de falha para o endereço da variáv
 - **Onde olhar:** event log do pipeline, flow de uma tabela do Lakebase (`clientes_validados`, `auto_cdc_*`).
 - **Causa:** a tabela Bronze está sem Change Data Feed (por exemplo, recriada à mão), e o pipeline a lê com `readChangeFeed`. Ou o CDF da versão de onde o stream parou já saiu da retenção.
 - **Correção:** a extração liga o CDF sozinha na próxima execução (`enable_change_data_feed`). Se o ponto de leitura se perdeu, rode um full refresh das tabelas afetadas (`databricks pipelines start-update <id> --full-refresh-selection <tabela>`). O AUTO CDC reconstrói a Silver a partir da Bronze, mas o histórico da `dim_cliente` passa a começar na versão atual de cada cliente. Ver ADR 0007.
+
+## Tarefa de wheel Python termina verde mesmo quando o código "falhou"
+
+- **Onde olhar:** saída da tarefa (por exemplo, `testes_qualidade` imprimindo `FALHOU: ...` com o status `Succeeded`).
+- **Causa:** uma `python_wheel_task` chama a função de entrada (`[project.scripts]`) e **ignora o valor que ela devolve**. Um `return 1` não derruba a tarefa (visto em 2026-12-20).
+- **Correção:** para falhar, a função precisa **lançar uma exceção**. `credit_lakehouse.quality.main` lança `QualityCheckError`, e o teste `test_quality_task_raises_when_a_check_fails` garante isso.
+
+## Fato com `sk_cliente = -1` (membro desconhecido) e regra `nenhum_contrato_sem_segmento` falhando
+
+- **Onde olhar:** `SELECT * FROM <gold>.fct_carteira_mensal WHERE sk_cliente = -1` e a `silver.clientes_historico` desses clientes.
+- **Causa:** o histórico SCD 2 só começa quando o pipeline vê o cliente pela primeira vez. Se o cliente mudou de cadastro antes da primeira carga, a única versão começa na data da mudança, e os meses anteriores não acham versão vigente.
+- **Correção:** a `dim_cliente` estende a **primeira** versão de cada cliente até o `data_cadastro` (`customer_versions` em `src/credit_lakehouse/gold/transforms.py`). A chave substituta continua sendo o hash do início original, então não muda. Se ainda aparecer `-1`, o cliente não está na `clientes_historico` (veja a `clientes_quarentena`).
