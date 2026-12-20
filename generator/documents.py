@@ -71,3 +71,7 @@ def is_valid_cnpj(value: str) -> bool:
     if len(digits) != 14 or len(set(digits)) == 1:
         return False
     return cnpj_check_digits(digits[:12]) == digits[12:]
+
+
+def format_cnpj(cnpj: str) -> str:
+    return f"{cnpj[:2]}.{cnpj[2:5]}.{cnpj[5:8]}/{cnpj[8:12]}-{cnpj[12:]}"

@@ -1,0 +1,123 @@
+# The single daily Lakeflow Job: simulate the day, then ingest into Bronze.
+# Every task is idempotent, so retrying or repairing a run never duplicates data.
+# Later stages append the Silver/Gold pipeline, quality tests and the synced table.
+# Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/job-task-types
+resources:
+  jobs:
+    diario:
+      name: credit-lakehouse-daily
+      max_concurrent_runs: 1
+      parameters:
+        # generator
+        - name: seed
+          default: ${var.seed}
+        - name: days
+          default: "1"
+        - name: start_date
+          default: "2024-01-01"
+        - name: customers
+          default: "5000"
+        # where things live (overridden by the acceptance tests with disposable copies)
+        - name: schema
+          default: ${var.lakebase_schema}
+        - name: bronze_schema
+          default: ${resources.schemas.bronze.name}
+        - name: landing_path
+          default: /Volumes/${var.catalog}/${resources.schemas.landing.name}/${resources.volumes.arquivos.name}
+        - name: autoloader_path
+          default: /Volumes/${var.catalog}/${resources.schemas.bronze.name}/${resources.volumes.autoloader.name}
+      tasks:
+        - task_key: ddl
+          environment_key: default
+          timeout_seconds: 900
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-generator
+            parameters:
+              - ddl
+              - --endpoint
+              - projects/${var.lakebase_project}/branches/${var.lakebase_branch}/endpoints/${var.lakebase_endpoint_id}
+              - --database
+              - ${var.lakebase_database}
+              - --schema
+              - "{{job.parameters.schema}}"
+
+        - task_key: simular
+          depends_on:
+            - task_key: ddl
+          environment_key: default
+          timeout_seconds: 3600
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-generator
+            parameters:
+              - simulate
+              - --endpoint
+              - projects/${var.lakebase_project}/branches/${var.lakebase_branch}/endpoints/${var.lakebase_endpoint_id}
+              - --database
+              - ${var.lakebase_database}
+              - --schema
+              - "{{job.parameters.schema}}"
+              - --seed
+              - "{{job.parameters.seed}}"
+              - --days
+              - "{{job.parameters.days}}"
+              - --start-date
+              - "{{job.parameters.start_date}}"
+              - --customers
+              - "{{job.parameters.customers}}"
+              - --landing-path
+              - "{{job.parameters.landing_path}}"
+
+        - task_key: extrair_lakebase
+          depends_on:
+            - task_key: simular
+          environment_key: default
+          timeout_seconds: 1800
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-ingest
+            parameters:
+              - lakebase
+              - --source-catalog
+              - ${var.lakebase_catalog}
+              - --source-schema
+              - "{{job.parameters.schema}}"
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - "{{job.parameters.bronze_schema}}"
+
+        - task_key: ingerir_arquivos
+          depends_on:
+            - task_key: simular
+          environment_key: default
+          timeout_seconds: 1800
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-ingest
+            parameters:
+              - files
+              - --landing-path
+              - "{{job.parameters.landing_path}}"
+              - --autoloader-path
+              - "{{job.parameters.autoloader_path}}"
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - "{{job.parameters.bronze_schema}}"
+
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - ../dist/*.whl

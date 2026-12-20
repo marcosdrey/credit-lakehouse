@@ -1,10 +1,14 @@
-# Unity Catalog schemas, one per layer. The catalog itself (credit_dev / credit_prod)
+# Unity Catalog schemas and volumes. The catalog itself (credit_dev / credit_prod)
 # is shared infrastructure created by tools/bootstrap.py (ADR 0004).
 # In dev (mode: development) the schema names get the deployer's prefix, so each
 # person deploying gets an isolated copy; prod uses the plain names.
 # Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/resources
 resources:
   schemas:
+    landing:
+      catalog_name: ${var.catalog}
+      name: landing
+      comment: Landing zone for the monthly files, exactly as the sources deliver them
     bronze:
       catalog_name: ${var.catalog}
       name: bronze
@@ -17,3 +21,17 @@ resources:
       catalog_name: ${var.catalog}
       name: gold
       comment: Kimball star schema and data products
+
+  volumes:
+    arquivos:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      name: arquivos
+      volume_type: MANAGED
+      comment: bureau_mensal/ and scr_mercado_mensal/ CSV files written by the generator
+    autoloader:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.bronze.name}
+      name: autoloader
+      volume_type: MANAGED
+      comment: Auto Loader schema locations and checkpoints (one folder per file source)
