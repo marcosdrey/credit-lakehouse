@@ -1,0 +1,66 @@
+# Declarative Automation Bundle for credit-lakehouse.
+# Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/settings
+bundle:
+  name: credit-lakehouse
+  databricks_cli_version: ">= 1.30.0"
+
+include:
+  - resources/*.yml
+
+artifacts:
+  credit_lakehouse:
+    type: whl
+    build: uv build --wheel
+    path: .
+    dynamic_version: true
+
+variables:
+  catalog:
+    description: Unity Catalog catalog of this environment (bronze/silver/gold schemas live here)
+  lakebase_project:
+    description: Lakebase project id (one per Free Edition account, shared by dev and prod)
+    default: credit-core
+  lakebase_branch:
+    description: Lakebase branch of this environment
+  lakebase_endpoint_id:
+    description: Read-write compute endpoint of the branch
+    default: primary
+  lakebase_database:
+    description: Postgres database inside the branch
+    default: databricks_postgres
+  lakebase_catalog:
+    description: Read-only Unity Catalog catalog registered from the Lakebase database
+  lakebase_schema:
+    description: Postgres schema with the credit core tables
+    default: credit_core
+  ci_service_principal:
+    description: Application id of the credit-lakehouse-ci service principal (not a secret)
+    default: b07eadda-b551-4eb9-b294-5d5236512dbf
+  seed:
+    description: Base seed of the generator (same seed, same numbers)
+    default: "42"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog: credit_dev
+      lakebase_branch: dev
+      lakebase_catalog: credit_core_dev
+
+  prod:
+    mode: production
+    # Prod is deployed only by the release workflow, as the CI service principal,
+    # and its jobs run as that service principal too.
+    run_as:
+      service_principal_name: ${var.ci_service_principal}
+    workspace:
+      root_path: /Workspace/Users/${var.ci_service_principal}/.bundle/${bundle.name}/${bundle.target}
+    permissions:
+      - service_principal_name: ${var.ci_service_principal}
+        level: CAN_MANAGE
+    variables:
+      catalog: credit_prod
+      lakebase_branch: production
+      lakebase_catalog: credit_core_prod

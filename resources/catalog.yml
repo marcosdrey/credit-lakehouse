@@ -1,0 +1,19 @@
+# Unity Catalog schemas, one per layer. The catalog itself (credit_dev / credit_prod)
+# is shared infrastructure created by tools/bootstrap.py (ADR 0004).
+# In dev (mode: development) the schema names get the deployer's prefix, so each
+# person deploying gets an isolated copy; prod uses the plain names.
+# Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/resources
+resources:
+  schemas:
+    bronze:
+      catalog_name: ${var.catalog}
+      name: bronze
+      comment: Raw copies of the Lakebase credit core and of the monthly files
+    silver:
+      catalog_name: ${var.catalog}
+      name: silver
+      comment: Cleaned, validated and historized data
+    gold:
+      catalog_name: ${var.catalog}
+      name: gold
+      comment: Kimball star schema and data products
