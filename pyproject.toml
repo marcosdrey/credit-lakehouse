@@ -16,6 +16,7 @@ credit-ingest = "credit_lakehouse.ingestion.main:main"
 
 [dependency-groups]
 dev = [
+    "databricks-connect>=16.1.7",
     "pytest>=8.3",
     "ruff>=0.8",
 ]
@@ -39,4 +40,6 @@ testpaths = ["tests/unit"]
 pythonpath = ["."]
 markers = [
     "acceptance: runs against the Databricks dev workspace (needs credentials)",
+    "spark: runs Spark through Databricks Connect serverless (needs credentials)",
+    "integration: runs a disposable pipeline in the dev workspace (needs credentials)",
 ]

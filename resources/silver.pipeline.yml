@@ -1,0 +1,30 @@
+# Lakeflow pipeline Bronze -> Silver (and gold.dim_cliente, SCD type 2).
+# Serverless and triggered: the daily job starts one update after the ingestion.
+# In dev (mode: development) the bundle marks it as a development pipeline and
+# prefixes its name; the schemas come from resources/catalog.yml, so dev and prod
+# never write to the same tables.
+# Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/resources#pipeline
+#       https://docs.databricks.com/aws/en/ldp/target-schema
+resources:
+  pipelines:
+    pipeline_silver:
+      name: credit-lakehouse-silver
+      serverless: true
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.silver.name}
+      # The root folder goes on sys.path, so the pipeline file imports
+      # credit_lakehouse.silver (the same code the unit tests exercise).
+      root_path: ../src
+      libraries:
+        - file:
+            path: ../src/pipelines/silver.py
+      configuration:
+        credit.catalog: ${var.catalog}
+        credit.bronze_schema: ${resources.schemas.bronze.name}
+        credit.silver_schema: ${resources.schemas.silver.name}
+        credit.gold_schema: ${resources.schemas.gold.name}
+      # Event log as a regular table, to read the expectation metrics with SQL.
+      event_log:
+        catalog: ${var.catalog}
+        schema: ${resources.schemas.silver.name}
+        name: _event_log_silver
