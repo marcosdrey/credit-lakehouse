@@ -34,9 +34,9 @@ Saída completa:
 
 ```
 ============================= test session starts =============================
-platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\marco\OneDrive\Documentos\Claude\credit-lakehouse\.venv\Scripts\python.exe
+platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0 -- .venv\Scripts\python.exe
 cachedir: .pytest_cache
-rootdir: C:\Users\marco\OneDrive\Documentos\Claude\credit-lakehouse
+rootdir: credit-lakehouse
 configfile: pyproject.toml
 collecting ... collected 3 items
 
