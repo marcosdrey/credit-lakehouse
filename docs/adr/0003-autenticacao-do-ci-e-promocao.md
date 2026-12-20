@@ -11,6 +11,8 @@ Opções:
 
 Decisão: service principal `credit-lakehouse-ci` com OAuth M2M. Os secrets do GitHub são `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` e `DATABRICKS_CLIENT_SECRET`, as variáveis que a CLI e o SDK leem sozinhos. O segredo é gerado pelo Marcos na interface e digitado direto no `gh secret set`; nunca passa pelo chat nem pelo repositório.
 
+Scopes do segredo: neste workspace a tela de geração exige escolher scopes (a doc diz que um segredo sem scope acessa tudo, mas a interface não permite deixar vazio). Foram escolhidos, em "Other APIs": `workspace`, `files`, `jobs`, `pipelines`, `unity-catalog`, `identity`, `postgres`, `sql`, `dashboards` e `apps`. Ficaram de fora os de alto privilégio (`access-management`, `authentication`). Os quatro últimos já cobrem as etapas 2 a 5, porque o scope não muda depois de gerado. A doc não diz quais scopes cada comando `databricks bundle` usa; o conjunto foi provado na prática pelo CI e pelo CD verdes de 2026-12-20. Se uma etapa futura falhar com erro de scope, gera-se um segredo novo com o scope que faltou e se atualiza esta lista.
+
 Fluxo de promoção:
 1. **PR** → `ci.yml`: `ruff check`, `ruff format --check`, `pytest tests/unit`, `bundle validate -t dev` e `-t prod`.
 2. **Merge na `main`** (só por PR com CI verde, pela proteção da branch) → `cd.yml`: `bundle deploy -t dev` e uma execução do job `gerador`.
@@ -27,5 +29,6 @@ Consequências:
 Fontes:
 - https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m
 - https://docs.databricks.com/aws/en/dev-tools/ci-cd/github
+- https://docs.databricks.com/api/workspace/scopes
 - https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes
 - https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment
