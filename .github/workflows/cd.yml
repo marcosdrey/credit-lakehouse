@@ -22,7 +22,7 @@ jobs:
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: databricks/setup-cli@main
       - name: Deploy bundle to dev
         run: databricks bundle deploy -t dev
