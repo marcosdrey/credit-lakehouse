@@ -194,3 +194,22 @@ def test_quality_task_raises_when_a_check_fails(monkeypatch):
     monkeypatch.setattr(pyspark.sql.SparkSession, "builder", Builder(), raising=False)
     with pytest.raises(qmain.QualityCheckError, match="FALHOU"):
         qmain.main(["--catalog", "c", "--schema", "s"])
+
+
+def test_non_empty_check_waits_for_the_contract_condition():
+    base = {
+        "produto": "p", "versao": 1, "dono": "x", "descricao": "d", "frequencia": "f",
+        "chave": ["k"], "colunas": [], "regras": [],
+    }  # fmt: skip
+    always = {c.nome: c.sql for c in checks_for(parse_contract(base), "c", "s")}
+    assert always["nao_vazia"].endswith(
+        "WHEN count(*) = 0 AND (true) THEN 1 ELSE 0 END FROM `c`.`s`.`p`"
+    )
+    cond = parse_contract({**base, "nao_vazia_se": "EXISTS (SELECT 1 FROM {gold}.x)"})
+    sql = {c.nome: c.sql for c in checks_for(cond, "c", "s")}["nao_vazia"]
+    assert "AND (EXISTS (SELECT 1 FROM `c`.`s`.x))" in sql
+
+
+def test_every_contract_allows_empty_products_before_the_first_close():
+    for contract in load_contracts():
+        assert "ultimo_mes_fechado IS NOT NULL" in contract.nao_vazia_se, contract.produto

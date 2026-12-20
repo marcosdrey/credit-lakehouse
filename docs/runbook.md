@@ -77,3 +77,15 @@ O job `credit-lakehouse-daily` manda e-mail de falha para o endereço da variáv
 - **Onde olhar:** `SELECT * FROM <gold>.fct_carteira_mensal WHERE sk_cliente = -1` e a `silver.clientes_historico` desses clientes.
 - **Causa:** o histórico SCD 2 só começa quando o pipeline vê o cliente pela primeira vez. Se o cliente mudou de cadastro antes da primeira carga, a única versão começa na data da mudança, e os meses anteriores não acham versão vigente.
 - **Correção:** a `dim_cliente` estende a **primeira** versão de cada cliente até o `data_cadastro` (`customer_versions` em `src/credit_lakehouse/gold/transforms.py`). A chave substituta continua sendo o hash do início original, então não muda. Se ainda aparecer `-1`, o cliente não está na `clientes_historico` (veja a `clientes_quarentena`).
+
+## Pipeline falha com `CANNOT_CHANGE_DATASET_TYPE` depois de um deploy
+
+- **Onde olhar:** event log do pipeline `credit-lakehouse-silver-gold`, evento `ERROR`: `Cannot change the dataset type of a pipeline table from STREAMING_TABLE to MATERIALIZED_VIEW`.
+- **Causa:** o código mudou o tipo de uma tabela que o pipeline já tinha criado. Na etapa 3, a `gold.dim_cliente` deixou de ser streaming table (AUTO CDC) e virou materialized view. Um pipeline novo aceita; um pipeline que já existe, não (visto no CD de 2026-12-20).
+- **Correção:** apagar a tabela antiga (`DROP TABLE <catalogo>.<schema>.dim_cliente`, com autorização do Marcos fora dos schemas de teste) e rodar o pipeline de novo: ele recria a tabela com o tipo novo. Em prod, faça isso **antes** de aprovar o deploy da versão que muda o tipo.
+
+## `testes_qualidade` falha com `TABLE_OR_VIEW_NOT_FOUND` num ambiente novo
+
+- **Onde olhar:** saída da tarefa `testes_qualidade` e a saída da `gold_incremental` (`meses_novos: []`, data de corte antes do primeiro fim de mês).
+- **Causa:** o ambiente ainda não fechou nenhum mês, então a `gold_incremental` não tinha o que gravar e as tabelas mensais não existiam (visto no CD de 2026-12-20, com a data de corte em 2024-01-05).
+- **Correção:** a `gold_incremental` cria todas as suas tabelas logo no início, mesmo vazias. A verificação `nao_vazia` só passa a valer quando a condição `nao_vazia_se` do contrato é verdadeira (existe um mês fechado em `gold._controle_gold`).

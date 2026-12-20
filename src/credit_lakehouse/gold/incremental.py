@@ -202,6 +202,10 @@ def run(
         raise ValueError(f"fail_after must be one of {FAIL_POINTS}")
     w = GoldWriter(spark, catalog_name, silver_schema, gold_schema)
     result = GoldRun()
+    # Every table exists from the first run, even before the first month closes, so the
+    # consumers and the quality checks always find them (empty is a valid state then).
+    for spec in G.TASK_TABLES:
+        ensure_table(spark, w.gold_name(spec.name), spec)
     result.linhas["parametros_risco"] = w.risk_parameters()
 
     cutoff, first = w.cutoff(), w.first_month()
