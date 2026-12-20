@@ -2,6 +2,28 @@
 
 Cada entrada: sintoma → onde olhar → causa → correção.
 
+## O job falhou: o que eu faço
+
+O job `credit-lakehouse-daily` manda e-mail de falha para o endereço da variável `alert_email` do bundle.
+
+1. **Onde olhar.** Abra a execução pelo link do e-mail (ou `databricks jobs list-runs --job-id <id> --limit 5`). O grafo mostra a tarefa vermelha. As tarefas depois dela aparecem como `Upstream failed`. Clique na tarefa e leia o erro da **última tentativa**: cada tarefa tem retries (`max_retries`), e a primeira falha às vezes é esperada (veja a entrada do Auto Loader abaixo).
+2. **Entenda a causa** pelo nome da tarefa:
+   - `ddl`, `simular`: Lakebase (compute escalado a zero demora para acordar, credencial, schema). Entradas do gerador abaixo.
+   - `extrair_lakebase`, `ingerir_arquivos`: Bronze. Entradas de extração e Auto Loader abaixo.
+   - `pipeline`: abra o update do pipeline `credit-lakehouse-silver-gold` e leia o event log (evento `ERROR`). Entradas do pipeline abaixo.
+   - `gold_incremental`: o erro está no log da tarefa. A tarefa refaz só os meses afetados, e a marca d'água em `gold._controle_gold` só anda no fim, então uma falha no meio não perde nada.
+   - `testes_qualidade`: o log lista cada regra que falhou (`FALHOU: contrato.regra (n)`). **Não tem retry**: uma regra quebrada não se conserta sozinha. Se a falha for `reconciliacao.nenhuma_diferenca_sem_motivo`, consulte `SELECT * FROM <gold>.reconciliacao WHERE status = 'DIVERGENTE'` e descubra qual regra do gerador explica a diferença.
+3. **Corrija** a causa (código num PR, permissão, cota).
+4. **Repare a execução** em vez de rodar o job de novo: na interface, **Repair run**; pela CLI, `databricks jobs repair-run <run_id> --rerun-all-failed-tasks --rerun-dependent-tasks`. O reparo roda só as tarefas que falharam e as que dependem delas, com as configurações atuais do job. Parâmetros novos passados no reparo substituem os antigos. Doc: https://docs.databricks.com/aws/en/jobs/repair-job-failures
+5. **Confirme que não duplicou.** Toda tarefa é idempotente (MERGE por chave e marca d'água que só anda no fim). A própria tarefa `testes_qualidade` confere a chave única de cada produto (`chave_unica`) e a soma de cada produto contra a `fct_carteira_mensal`. Para conferir à mão: `SELECT contrato_id, mes_referencia, count(*) FROM <gold>.fct_carteira_mensal GROUP BY ALL HAVING count(*) > 1` deve voltar vazio. O teste `tests/acceptance/test_etapa_3.py` prova isso: força uma falha, repara e compara a Gold com um recálculo do zero.
+6. Se a Gold de um mês ficou errada por um bug já corrigido, rode só as tarefas da Gold com recálculo total: `databricks jobs run-now <job_id> --json '{"only": ["gold_incremental", "testes_qualidade"], "job_parameters": {"recalcular_tudo": "true"}}'`.
+
+## `testes_qualidade` falha em `reconciliacao.nenhuma_diferenca_sem_motivo`
+
+- **Onde olhar:** `SELECT * FROM <gold>.reconciliacao WHERE status = 'DIVERGENTE'`.
+- **Causa:** uma diferença entre a Gold e o `scr_mercado_mensal` que nenhuma regra conhecida explica. As regras conhecidas estão em `reconciliation` (`src/credit_lakehouse/gold/transforms.py`): pagamento feito no fim do mês que ainda não chegou ao core (até 5 dias depois do fechamento), linha do SCR em quarentena e linha do bureau em quarentena.
+- **Correção:** se a diferença tem mais de 5 dias, o pagamento atrasado deveria ter chegado. Confira se `silver.pagamentos` tem o pagamento com `mes_reprocessar` preenchido e se `gold._controle_gold` andou. Se o mês não foi refeito, rode o recálculo total (passo 6 acima). Se a diferença for de outra natureza, é um bug: corrija num PR e acrescente a regra (com teste) antes de liberar.
+
 ## CI falha em "Set up job" com `Unable to resolve action astral-sh/setup-uv@v10`
 
 - **Onde olhar:** log do passo "Set up job" no GitHub Actions.
@@ -43,3 +65,15 @@ Cada entrada: sintoma → onde olhar → causa → correção.
 - **Onde olhar:** event log do pipeline, flow de uma tabela do Lakebase (`clientes_validados`, `auto_cdc_*`).
 - **Causa:** a tabela Bronze está sem Change Data Feed (por exemplo, recriada à mão), e o pipeline a lê com `readChangeFeed`. Ou o CDF da versão de onde o stream parou já saiu da retenção.
 - **Correção:** a extração liga o CDF sozinha na próxima execução (`enable_change_data_feed`). Se o ponto de leitura se perdeu, rode um full refresh das tabelas afetadas (`databricks pipelines start-update <id> --full-refresh-selection <tabela>`). O AUTO CDC reconstrói a Silver a partir da Bronze, mas o histórico da `dim_cliente` passa a começar na versão atual de cada cliente. Ver ADR 0007.
+
+## Tarefa de wheel Python termina verde mesmo quando o código "falhou"
+
+- **Onde olhar:** saída da tarefa (por exemplo, `testes_qualidade` imprimindo `FALHOU: ...` com o status `Succeeded`).
+- **Causa:** uma `python_wheel_task` chama a função de entrada (`[project.scripts]`) e **ignora o valor que ela devolve**. Um `return 1` não derruba a tarefa (visto em 2026-12-20).
+- **Correção:** para falhar, a função precisa **lançar uma exceção**. `credit_lakehouse.quality.main` lança `QualityCheckError`, e o teste `test_quality_task_raises_when_a_check_fails` garante isso.
+
+## Fato com `sk_cliente = -1` (membro desconhecido) e regra `nenhum_contrato_sem_segmento` falhando
+
+- **Onde olhar:** `SELECT * FROM <gold>.fct_carteira_mensal WHERE sk_cliente = -1` e a `silver.clientes_historico` desses clientes.
+- **Causa:** o histórico SCD 2 só começa quando o pipeline vê o cliente pela primeira vez. Se o cliente mudou de cadastro antes da primeira carga, a única versão começa na data da mudança, e os meses anteriores não acham versão vigente.
+- **Correção:** a `dim_cliente` estende a **primeira** versão de cada cliente até o `data_cadastro` (`customer_versions` em `src/credit_lakehouse/gold/transforms.py`). A chave substituta continua sendo o hash do início original, então não muda. Se ainda aparecer `-1`, o cliente não está na `clientes_historico` (veja a `clientes_quarentena`).

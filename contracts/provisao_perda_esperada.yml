@@ -1,0 +1,37 @@
+# Data contract of the provisao_perda_esperada product (see carteira_por_safra.yml).
+# Didactic: PD and LGD are fixed parameters per delinquency band (gold.parametros_risco),
+# not a real risk model.
+produto: provisao_perda_esperada
+versao: 1.0.0
+dono: Time de dados de crédito (credit-lakehouse)
+descricao: >
+  Provisão estimada por PD × LGD × EAD, nos estágios didáticos inspirados na Resolução
+  CMN 4.966. EAD = saldo devedor; PD e LGD vêm da tabela gold.parametros_risco por faixa
+  de atraso. Não é um modelo de risco real.
+pergunta: Qual é a provisão estimada por PD × LGD × EAD, nos estágios da Resolução CMN 4.966?
+frequencia: Diária (job credit-lakehouse-daily); só meses fechados, refeitos quando chega pagamento atrasado
+chave: [mes_referencia, produto, estagio_risco, faixa_atraso]
+colunas:
+  - {nome: mes_referencia, tipo: STRING, obrigatoria: true, descricao: "Mês de referência fechado, yyyy-MM"}
+  - {nome: produto, tipo: STRING, obrigatoria: true, descricao: "Código do produto"}
+  - {nome: estagio_risco, tipo: INT, obrigatoria: true, descricao: "Estágio 1, 2 ou 3"}
+  - {nome: faixa_atraso, tipo: STRING, obrigatoria: true, descricao: "Faixa de atraso"}
+  - {nome: qtd_contratos, tipo: BIGINT, obrigatoria: true, descricao: "Contratos no grupo"}
+  - {nome: ead, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Exposição no default (saldo devedor) em R$"}
+  - {nome: pd, tipo: "DECIMAL(6,4)", obrigatoria: true, descricao: "Probabilidade de default da faixa"}
+  - {nome: lgd, tipo: "DECIMAL(6,4)", obrigatoria: true, descricao: "Perda dado o default da faixa"}
+  - {nome: perda_esperada, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "ead × pd × lgd em R$"}
+  - {nome: _processado_em, tipo: TIMESTAMP, obrigatoria: true, descricao: "Quando a linha foi gravada"}
+regras:
+  - nome: ead_nao_negativa
+    descricao: EAD maior ou igual a zero
+    expressao: ead >= 0
+  - nome: estagio_1_2_ou_3
+    descricao: Estágio sempre 1, 2 ou 3
+    expressao: estagio_risco IN (1, 2, 3)
+  - nome: perda_igual_a_pd_lgd_ead
+    descricao: A perda esperada é ead × pd × lgd, arredondada em centavos
+    expressao: perda_esperada = round(ead * pd * lgd, 2)
+  - nome: pd_e_lgd_entre_0_e_1
+    descricao: PD e LGD são probabilidades
+    expressao: pd BETWEEN 0 AND 1 AND lgd BETWEEN 0 AND 1

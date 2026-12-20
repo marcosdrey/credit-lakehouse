@@ -8,11 +8,14 @@ requires-python = ">=3.11"
 dependencies = [
     "psycopg[binary]>=3.2",
     "databricks-sdk>=0.170",
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]
 credit-generator = "generator.main:main"
 credit-ingest = "credit_lakehouse.ingestion.main:main"
+credit-gold = "credit_lakehouse.gold.main:main"
+credit-quality = "credit_lakehouse.quality.main:main"
 
 [dependency-groups]
 dev = [
@@ -28,6 +31,11 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/credit_lakehouse", "generator"]
 
+# The data contracts travel inside the wheel, so the testes_qualidade task reads the
+# same YAML files the repository versions.
+[tool.hatch.build.targets.wheel.force-include]
+"contracts" = "credit_lakehouse/contracts"
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -42,4 +50,5 @@ markers = [
     "acceptance: runs against the Databricks dev workspace (needs credentials)",
     "spark: runs Spark through Databricks Connect serverless (needs credentials)",
     "integration: runs a disposable pipeline in the dev workspace (needs credentials)",
+    "data_quality: checks the published Gold tables against the contracts (needs credentials)",
 ]

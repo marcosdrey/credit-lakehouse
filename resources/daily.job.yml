@@ -1,12 +1,26 @@
-# The single daily Lakeflow Job: simulate the day, then ingest into Bronze.
-# Every task is idempotent, so retrying or repairing a run never duplicates data.
-# Later stages append the Silver/Gold pipeline, quality tests and the synced table.
+# The single daily Lakeflow Job:
+#   ddl -> simular -> (extrair_lakebase, ingerir_arquivos) -> pipeline -> gold_incremental
+#       -> testes_qualidade
+# Every task is idempotent, so retrying or repairing a run never duplicates data
+# (proved by tests/acceptance/test_etapa_3.py). Stage 5 appends the synced table.
+# The schedule is paused in dev (variable schedule_pause_status, and development mode
+# pauses schedules anyway) and active only in prod.
 # Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/job-task-types
+#       https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes
+#       https://docs.databricks.com/aws/en/jobs/repair-job-failures
 resources:
   jobs:
     diario:
       name: credit-lakehouse-daily
       max_concurrent_runs: 1
+      timeout_seconds: 14400
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: America/Sao_Paulo
+        pause_status: ${var.schedule_pause_status}
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
       parameters:
         # generator
         - name: seed
@@ -26,6 +40,18 @@ resources:
           default: /Volumes/${var.catalog}/${resources.schemas.landing.name}/${resources.volumes.arquivos.name}
         - name: autoloader_path
           default: /Volumes/${var.catalog}/${resources.schemas.bronze.name}/${resources.volumes.autoloader.name}
+        # Silver and Gold are fixed in the pipeline definition; these two must point at
+        # the same schemas (only the disposable test copies change them together).
+        - name: silver_schema
+          default: ${resources.schemas.silver.name}
+        - name: gold_schema
+          default: ${resources.schemas.gold.name}
+        # gold_incremental: rewrite every closed month instead of only the affected ones
+        - name: recalcular_tudo
+          default: "false"
+        # gold_incremental: fail on purpose after a step (repair test); "nenhum" = never
+        - name: falhar_apos
+          default: nenhum
       tasks:
         - task_key: ddl
           environment_key: default
@@ -115,9 +141,9 @@ resources:
               - --schema
               - "{{job.parameters.bronze_schema}}"
 
-        # Bronze -> Silver. Free Edition runs one active pipeline per type, and the job
-        # has max_concurrent_runs: 1, so updates never overlap.
-        - task_key: silver
+        # Bronze -> Silver -> Gold dimensions. Free Edition runs one active pipeline per
+        # type, and the job has max_concurrent_runs: 1, so updates never overlap.
+        - task_key: pipeline
           depends_on:
             - task_key: extrair_lakebase
             - task_key: ingerir_arquivos
@@ -126,6 +152,46 @@ resources:
           min_retry_interval_millis: 60000
           pipeline_task:
             pipeline_id: ${resources.pipelines.pipeline_silver.id}
+
+        # Monthly fact, data products and reconciliation, MERGE by affected month.
+        - task_key: gold_incremental
+          depends_on:
+            - task_key: pipeline
+          environment_key: default
+          timeout_seconds: 2700
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-gold
+            parameters:
+              - --catalog
+              - ${var.catalog}
+              - --silver-schema
+              - "{{job.parameters.silver_schema}}"
+              - --gold-schema
+              - "{{job.parameters.gold_schema}}"
+              - --recompute-all
+              - "{{job.parameters.recalcular_tudo}}"
+              - --fail-after
+              - "{{job.parameters.falhar_apos}}"
+
+        # Data contracts (contracts/*.yml) against the published Gold. No retry: a
+        # broken rule does not fix itself, it needs a person (docs/runbook.md).
+        - task_key: testes_qualidade
+          depends_on:
+            - task_key: gold_incremental
+          environment_key: default
+          timeout_seconds: 1200
+          max_retries: 0
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-quality
+            parameters:
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - "{{job.parameters.gold_schema}}"
 
       environments:
         - environment_key: default

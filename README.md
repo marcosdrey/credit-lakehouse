@@ -56,7 +56,8 @@ See [`docs/status.md`](docs/status.md). Stage-by-stage study guides (in Portugue
   started by the daily job right after ingestion.
 - Lakebase entities: the pipeline streams the Bronze **change data feed** (Bronze is updated by
   `MERGE`, which would break a plain stream) and applies it with **AUTO CDC**: SCD type 1 in the
-  Silver tables, SCD type 2 in `gold.dim_cliente` (history of income, segment and branch only).
+  Silver tables, SCD type 2 in `silver.clientes_historico` (history of income, segment and branch
+  only), which `gold.dim_cliente` reads since stage 3.
   Out-of-order changes are resolved by `sequence_by = updated_at`. See `docs/adr/0007`.
 - Monthly files: materialized views with deduplication by customer and month, dates parsed from
   two formats, the new SCR column typed.
@@ -69,6 +70,40 @@ See [`docs/status.md`](docs/status.md). Stage-by-stage study guides (in Portugue
   disposable copy of the pipeline on hand-made Bronze data (including a late change), and
   `tests/acceptance/test_etapa_2.py`: an income change in Lakebase becomes a new version in
   `dim_cliente`, a rerun opens none, and the quarantines hold exactly the injected dirt.
+
+## Stage 3 — Gold and orchestration
+
+- **Kimball star** (`docs/adr/0008`): `dim_cliente` (SCD type 2, one surrogate key per version,
+  `xxhash64(cliente_id, valido_de)`), `dim_produto`, `dim_tempo`, `dim_safra`, each with an
+  unknown member (`-1`), and two facts: `fct_carteira_mensal` (one row per contract and closed
+  month with outstanding principal) and `fct_pagamentos` (one row per valid payment). Facts link
+  to the customer version **valid at the reference date**.
+- **Split**: dimensions and `fct_pagamentos` are materialized views in the same Lakeflow pipeline
+  as the Silver (`src/pipelines/gold.py`). The monthly tables are written by the
+  `gold_incremental` task in PySpark: it computes the **affected months** (newly closed months
+  plus the month of every payment posted after the close) and rewrites only those, with
+  `MERGE ... WHEN NOT MATCHED BY SOURCE AND mes_referencia IN (...) THEN DELETE`. A watermark
+  moves only after every table is written, so a retry or a repair recomputes the same months.
+- **Data products** with a YAML contract each (`contracts/`): `carteira_por_safra`,
+  `inadimplencia_over90` and `provisao_perda_esperada` (didactic PD × LGD × EAD, with PD and LGD
+  per delinquency band in `gold.parametros_risco`, loaded from a versioned CSV; **not a real risk
+  model**).
+- **Reconciliation** (`gold.reconciliacao`): balance, overdue amount and days late per customer and
+  month against `scr_mercado_mensal`, and the over-90 restriction against `bureau_mensal`. Every
+  row is `FECHADO`, `EXPLICADO` (with the known rule in `motivo`) or `DIVERGENTE` (a failure).
+- **One job**: `ddl → simular → (extrair_lakebase, ingerir_arquivos) → pipeline → gold_incremental
+  → testes_qualidade`, with retries, per-task timeouts, a failure e-mail (bundle variable
+  `alert_email`) and a daily schedule that is paused in dev and active in prod.
+- **Quality tests** are generic: `credit_lakehouse.quality` turns every contract into SQL checks
+  (schema, non-empty, unique key, required columns, the contract rules). The job runs them in
+  `testes_qualidade`; `tests/data_quality` runs them on the published tables.
+- **Tests**: `tests/sandbox.py` builds a disposable copy of the whole job from the local code
+  (wheel and sources uploaded to a temporary folder, job and pipeline read from the resolved
+  bundle). The CI runs one end-to-end case on every pull request
+  (`tests/integration/test_end_to_end.py`). `tests/acceptance/test_etapa_3.py` proves the
+  "done when": late payments reprocess only their month, a forced failure is repaired, and the
+  repaired Gold equals a clean recompute.
+- What to do when the job fails: `docs/runbook.md`.
 
 ## Running it
 
