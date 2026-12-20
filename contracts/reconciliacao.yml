@@ -1,0 +1,39 @@
+# Quality contract of the reconciliation (not a data product: it is the proof that the
+# Gold numbers match the external sources). See carteira_por_safra.yml for the format.
+produto: reconciliacao
+versao: 1.0.0
+dono: Time de dados de crédito (credit-lakehouse)
+descricao: >
+  Saldo calculado a partir do core × scr_mercado_mensal (saldo, vencido, dias de atraso)
+  e × bureau_mensal (restrição acima de 90 dias), por cliente e mês fechado.
+pergunta: Os números da Gold batem com as fontes externas?
+frequencia: Diária (job credit-lakehouse-daily), junto com a fct_carteira_mensal
+chave: [cliente_id, mes_referencia]
+colunas:
+  - {nome: cliente_id, tipo: INT, obrigatoria: true, descricao: "Cliente"}
+  - {nome: mes_referencia, tipo: STRING, obrigatoria: true, descricao: "Mês fechado, yyyy-MM"}
+  - {nome: saldo_gold, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Saldo da Gold"}
+  - {nome: saldo_scr, tipo: "DECIMAL(18,2)", obrigatoria: false, descricao: "Saldo do SCR"}
+  - {nome: diferenca_saldo, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "saldo_gold - saldo_scr"}
+  - {nome: vencido_gold, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Vencido da Gold"}
+  - {nome: vencido_scr, tipo: "DECIMAL(18,2)", obrigatoria: false, descricao: "Vencido do SCR"}
+  - {nome: dias_atraso_gold, tipo: INT, obrigatoria: true, descricao: "Pior atraso na Gold"}
+  - {nome: dias_atraso_scr, tipo: INT, obrigatoria: false, descricao: "Pior atraso no SCR"}
+  - {nome: restricao_bureau, tipo: BOOLEAN, obrigatoria: false, descricao: "Restrição no bureau"}
+  - {nome: status, tipo: STRING, obrigatoria: true, descricao: "FECHADO, EXPLICADO ou DIVERGENTE"}
+  - {nome: motivo, tipo: STRING, obrigatoria: false, descricao: "Regra conhecida que explica a diferença"}
+  - {nome: _processado_em, tipo: TIMESTAMP, obrigatoria: true, descricao: "Quando a linha foi gravada"}
+regras:
+  - nome: nenhuma_diferenca_sem_motivo
+    descricao: Toda diferença tem um motivo conhecido (status DIVERGENTE é falha)
+    expressao: status IN ('FECHADO', 'EXPLICADO')
+  - nome: motivo_so_quando_explicado
+    descricao: FECHADO não tem motivo; EXPLICADO sempre tem
+    expressao: (status = 'FECHADO' AND motivo IS NULL) OR (status = 'EXPLICADO' AND motivo IS NOT NULL)
+  - nome: todo_mes_da_fct_reconciliado
+    descricao: Todo mês da fct_carteira_mensal aparece na reconciliação
+    sql: |
+      SELECT count(*) FROM (
+        SELECT DISTINCT mes_referencia FROM {gold}.fct_carteira_mensal
+        EXCEPT SELECT DISTINCT mes_referencia FROM {gold}.reconciliacao
+      )

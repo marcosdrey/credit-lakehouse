@@ -101,10 +101,10 @@ CLIENTES_QUARENTENA = TableSpec(
     ),
 )
 
-DIM_CLIENTE = TableSpec(
-    "dim_cliente",
-    "Customer dimension with history (SCD type 2): a new version when income, segment or "
-    "branch changes. Current version: __END_AT IS NULL",
+CLIENTES_HISTORICO = TableSpec(
+    "clientes_historico",
+    "Customer history (SCD type 2, written by AUTO CDC): a new version when income, segment "
+    "or branch changes. Current version: __END_AT IS NULL. gold.dim_cliente reads it",
     (
         *CLIENTE_CORE,
         UPDATED,
@@ -306,9 +306,9 @@ PUBLISHED = (
     PAGAMENTOS,
     PAGAMENTOS_QUARENTENA,
     EVENTOS_COBRANCA,
+    CLIENTES_HISTORICO,
     BUREAU_MENSAL,
     BUREAU_MENSAL_QUARENTENA,
     SCR_MERCADO_MENSAL,
     SCR_MERCADO_MENSAL_QUARENTENA,
 )
-GOLD = (DIM_CLIENTE,)

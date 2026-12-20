@@ -67,6 +67,7 @@ class Disposable:
     name: str
     job_id: int
     with_files: bool = True
+    silver_schema: str = ""  # set by the sandbox: Silver and Gold of the job copy
 
     @property
     def landing_path(self) -> str:
@@ -83,6 +84,11 @@ class Disposable:
             "landing_path": self.landing_path,
             "autoloader_path": self.autoloader_path,
             "seed": SEED,
+            **(
+                {"silver_schema": self.silver_schema, "gold_schema": self.silver_schema}
+                if self.silver_schema
+                else {}
+            ),
             **extra,
         }
 
@@ -159,3 +165,18 @@ def disposable(workspace):
         yield env
     finally:
         env.drop()
+
+
+@pytest.fixture(scope="module")
+def sandbox_env(workspace):
+    """The persistent sandbox job (tests/sandbox.py), rebuilt from the local code and empty.
+
+    Never dropped: it is emptied at the start of the next run instead.
+    """
+    from tests.sandbox import identity, prepare
+
+    _, tag = identity(workspace)
+    env = Disposable(workspace, f"tmp_sbx_{tag}", 0)
+    box = prepare(workspace, env.landing_path, env.autoloader_path)
+    env.job_id, env.silver_schema = box.job_id, box.silver_schema
+    return env

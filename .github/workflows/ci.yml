@@ -36,3 +36,7 @@ jobs:
         run: |
           databricks bundle validate -t dev
           databricks bundle validate -t prod
+      # One end-to-end case of the whole job, built from this pull request's code, in
+      # disposable schemas (tests/sandbox.py). Kept small: Free Edition quota.
+      - name: Integration test (disposable job copy)
+        run: uv run pytest tests/integration/test_end_to_end.py -m integration -s

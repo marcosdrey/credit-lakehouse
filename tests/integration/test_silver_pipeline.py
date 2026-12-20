@@ -92,7 +92,7 @@ def scenario(env):
     def dim():
         return sql(
             f"SELECT cliente_id, renda_mensal, nome, CAST(__START_AT AS STRING), "
-            f"CAST(__END_AT AS STRING) FROM {s}.dim_cliente ORDER BY cliente_id, __START_AT"
+            f"CAST(__END_AT AS STRING) FROM {s}.clientes_historico ORDER BY cliente_id, __START_AT"
         )
 
     # Run 1: three customers, a contract, a payment, an orphan payment, a late one.

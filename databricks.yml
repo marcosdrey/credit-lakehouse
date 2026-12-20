@@ -39,6 +39,12 @@ variables:
   seed:
     description: Base seed of the generator (same seed, same numbers)
     default: "42"
+  alert_email:
+    description: Who receives the failure e-mail of the daily job (not a secret)
+    default: ${workspace.current_user.userName}
+  schedule_pause_status:
+    description: PAUSED or UNPAUSED. Dev keeps the daily schedule paused to save quota
+    default: PAUSED
 
 targets:
   dev:
@@ -62,5 +68,6 @@ targets:
         level: CAN_MANAGE
     variables:
       catalog: credit_prod
+      schedule_pause_status: UNPAUSED
       lakebase_branch: production
       lakebase_catalog: credit_core_prod

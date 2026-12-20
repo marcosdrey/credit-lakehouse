@@ -6,7 +6,7 @@ import pytest
 
 from credit_lakehouse.silver import schemas as S  # noqa: N812
 
-ALL = (*S.PUBLISHED, *S.GOLD)
+ALL = S.PUBLISHED
 
 
 @pytest.mark.parametrize("spec", ALL, ids=lambda s: s.name)
@@ -32,11 +32,11 @@ def test_quarantine_tables_carry_the_reason():
         assert has_reason == spec.name.endswith("_quarentena"), spec.name
 
 
-def test_dim_cliente_has_the_scd2_columns_and_the_tracked_ones():
-    names = S.DIM_CLIENTE.column_names
+def test_clientes_historico_has_the_scd2_columns_and_the_tracked_ones():
+    names = S.CLIENTES_HISTORICO.column_names
     assert names[-2:] == ["__START_AT", "__END_AT"]
     assert {"renda_mensal", "segmento", "agencia", "updated_at"} <= set(names)
-    types = {c.name: c.type for c in S.DIM_CLIENTE.columns}
+    types = {c.name: c.type for c in S.CLIENTES_HISTORICO.columns}
     # AUTO CDC requires __START_AT/__END_AT with the type of the sequence_by column.
     assert types["__START_AT"] == types["__END_AT"] == types["updated_at"]
 

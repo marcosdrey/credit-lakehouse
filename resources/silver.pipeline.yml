@@ -1,4 +1,5 @@
-# Lakeflow pipeline Bronze -> Silver (and gold.dim_cliente, SCD type 2).
+# Lakeflow pipeline Bronze -> Silver -> Gold dimensions (silver.py + gold.py, one graph).
+# The monthly Gold tables are written by the gold_incremental job task (ADR 0008).
 # Serverless and triggered: the daily job starts one update after the ingestion.
 # In dev (mode: development) the bundle marks it as a development pipeline and
 # prefixes its name; the schemas come from resources/catalog.yml, so dev and prod
@@ -8,7 +9,7 @@
 resources:
   pipelines:
     pipeline_silver:
-      name: credit-lakehouse-silver
+      name: credit-lakehouse-silver-gold
       serverless: true
       catalog: ${var.catalog}
       schema: ${resources.schemas.silver.name}
@@ -18,6 +19,8 @@ resources:
       libraries:
         - file:
             path: ../src/pipelines/silver.py
+        - file:
+            path: ../src/pipelines/gold.py
       configuration:
         credit.catalog: ${var.catalog}
         credit.bronze_schema: ${resources.schemas.bronze.name}

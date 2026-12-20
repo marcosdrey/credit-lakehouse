@@ -1,4 +1,4 @@
-"""Lakeflow pipeline: Bronze -> Silver (and the SCD type 2 customer dimension).
+"""Lakeflow pipeline, part 1: Bronze -> Silver (with the SCD type 2 customer history).
 
 Read by the pipeline runtime, never imported by the wheel. Every rule lives in
 ``credit_lakehouse.silver`` (pure functions and schemas, unit tested); this file only
@@ -10,7 +10,8 @@ Sources and why each dataset is a streaming table or a materialized view:
   would fail on the first update. The pipeline reads their **change data feed**
   (``readChangeFeed``) and keeps only the new image of each row (``insert`` and
   ``update_postimage``). AUTO CDC then applies those changes by key: SCD type 1 in the
-  Silver tables and SCD type 2 in ``dim_cliente`` (ADR 0007).
+  Silver tables and SCD type 2 in ``clientes_historico`` (ADR 0007), which
+  ``gold.dim_cliente`` (pipelines/gold.py) reads to add the surrogate key (ADR 0008).
 - Monthly files are small and arrive once a month, and deduplication needs to see the
   whole month at once: they are **materialized views** over the Bronze tables.
 
@@ -161,19 +162,19 @@ scd1_table(S.CLIENTES, ["cliente_id"], "clientes_validos")
 HISTORY_COLUMNS = ["renda_mensal", "segmento", "agencia"]
 
 dp.create_streaming_table(
-    name=gold(S.DIM_CLIENTE.name),
-    comment=S.DIM_CLIENTE.comment,
-    schema=S.DIM_CLIENTE.ddl(),
+    name=silver(S.CLIENTES_HISTORICO.name),
+    comment=S.CLIENTES_HISTORICO.comment,
+    schema=S.CLIENTES_HISTORICO.ddl(),
 )
 dp.create_auto_cdc_flow(
-    target=gold(S.DIM_CLIENTE.name),
+    target=silver(S.CLIENTES_HISTORICO.name),
     source="clientes_validos",
     keys=["cliente_id"],
     sequence_by=F.col("updated_at"),  # resolves changes that arrive out of order
-    column_list=[c for c, _ in cols(S.DIM_CLIENTE, skip=("__START_AT", "__END_AT"))],
+    column_list=[c for c, _ in cols(S.CLIENTES_HISTORICO, skip=("__START_AT", "__END_AT"))],
     stored_as_scd_type=2,
     track_history_column_list=HISTORY_COLUMNS,
-    name="auto_cdc_dim_cliente",
+    name="auto_cdc_clientes_historico",
 )
 
 

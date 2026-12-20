@@ -1,0 +1,38 @@
+# Data contract of the carteira_por_safra product.
+# Read by credit_lakehouse.quality (the testes_qualidade task and tests/data_quality).
+# {gold} is replaced by `catalog`.`gold_schema` of the environment being checked.
+produto: carteira_por_safra
+versao: 1.0.0
+dono: Time de dados de crédito (credit-lakehouse)
+descricao: >
+  Como cada safra de concessão se comporta ao longo dos meses: saldo devedor, saldo
+  vencido e saldo com mais de 90 dias de atraso, por safra e mês de referência fechado.
+pergunta: Como cada safra de concessão se comporta ao longo dos meses?
+frequencia: Diária (job credit-lakehouse-daily); só meses fechados, refeitos quando chega pagamento atrasado
+chave: [safra, mes_referencia]
+colunas:
+  - {nome: safra, tipo: STRING, obrigatoria: true, descricao: "Safra, yyyy-MM"}
+  - {nome: mes_referencia, tipo: STRING, obrigatoria: true, descricao: "Mês de referência fechado, yyyy-MM"}
+  - {nome: meses_desde_origem, tipo: INT, obrigatoria: true, descricao: "Meses desde a safra (MOB)"}
+  - {nome: qtd_contratos, tipo: BIGINT, obrigatoria: true, descricao: "Contratos com saldo"}
+  - {nome: saldo_devedor, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Saldo devedor em R$"}
+  - {nome: saldo_vencido, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Saldo vencido em R$"}
+  - {nome: saldo_over90, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Saldo dos contratos com mais de 90 dias de atraso"}
+  - {nome: pct_over90, tipo: "DECIMAL(9,4)", obrigatoria: true, descricao: "saldo_over90 / saldo_devedor * 100"}
+  - {nome: _processado_em, tipo: TIMESTAMP, obrigatoria: true, descricao: "Quando a linha foi gravada"}
+regras:
+  - nome: soma_igual_a_fct_carteira_mensal
+    descricao: A soma dos saldos de cada mês é igual à da fct_carteira_mensal no mesmo mês
+    sql: |
+      SELECT count(*) FROM (
+        SELECT mes_referencia, sum(saldo_devedor) AS s FROM {gold}.carteira_por_safra GROUP BY 1
+      ) p FULL JOIN (
+        SELECT mes_referencia, sum(saldo_devedor) AS s FROM {gold}.fct_carteira_mensal GROUP BY 1
+      ) f USING (mes_referencia)
+      WHERE NOT (p.s <=> f.s)
+  - nome: pct_over90_entre_0_e_100
+    descricao: Percentual entre 0 e 100
+    expressao: pct_over90 BETWEEN 0 AND 100
+  - nome: saldos_coerentes
+    descricao: Vencido e over 90 nunca passam do saldo devedor
+    expressao: saldo_vencido <= saldo_devedor AND saldo_over90 <= saldo_devedor

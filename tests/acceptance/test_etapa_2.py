@@ -133,20 +133,20 @@ def scenario(disposable, silver_schema):
     def versions(cid: int):
         return env.sql(
             f"SELECT renda_mensal, CAST(__START_AT AS STRING), CAST(__END_AT AS STRING) "
-            f"FROM {t}.dim_cliente WHERE cliente_id = {cid} ORDER BY __START_AT"
+            f"FROM {t}.clientes_historico WHERE cliente_id = {cid} ORDER BY __START_AT"
         )
 
     def dim_summary():
         return env.sql(
             f"SELECT count(*), count_if(__END_AT IS NULL), count(DISTINCT cliente_id) "
-            f"FROM {t}.dim_cliente"
+            f"FROM {t}.clientes_historico"
         )[0]
 
     with pipeline_copy(env.workspace, env.name, silver_schema) as pipeline:
         # 1. a few days with the February close, then Silver
         env.run_job(days=str(DAYS), start_date=START, customers=CUSTOMERS)
         pipeline.run()
-        cid = int(env.sql(f"SELECT min(cliente_id) FROM {t}.dim_cliente")[0][0])
+        cid = int(env.sql(f"SELECT min(cliente_id) FROM {t}.clientes_historico")[0][0])
         log["cliente_id"] = cid
         log["1_versions"] = versions(cid)
         log["1_dim"] = dim_summary()
