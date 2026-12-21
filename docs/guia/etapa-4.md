@@ -218,6 +218,7 @@ for kind, value in layout_changes(spec, detail["clusteringColumns"], properties,
 5. **Volume pequeno demais.** Com 95 mil linhas e com 4,8 milhões, tudo ficava no custo fixo do warehouse. O fator subiu aos poucos (50 → 400 → 1.000).
 6. **ASSIGN na tag só pela interface.** É um passo manual do Marcos, registrado no runbook e no status.
 7. **`delete_folder` dos testes** falhava quando a pasta sumia sozinha depois do último arquivo. A remoção ficou tolerante.
+8. **Cota de 500 tabelas do metastore.** As duas primeiras tentativas do CD da etapa 4 falharam na tarefa `governanca` com `UC_RESOURCE_QUOTA_EXCEEDED`: a contagem estimada era 517, somando todos os catálogos da conta e as tabelas internas dos pipelines. Com a autorização do Marcos, o sandbox local foi apagado, mas a contagem parecia não cair. O motivo é que `list_quotas()` devolve um valor em cache, que ficou um dia inteiro sem atualizar. Já `get_quota(...)` força o recálculo e mostrou 446 na hora. Com isso, a terceira tentativa do CD passou. A lição: medir a cota sempre com `get_quota` (runbook; doc: https://docs.databricks.com/api/uc-resource-quotas/v1/get-quota).
 
 ## Como provar que funciona
 
@@ -232,6 +233,8 @@ for kind, value in layout_changes(spec, detail["clusteringColumns"], properties,
 ```powershell
 $env:DATABRICKS_CONFIG_PROFILE="credit-lakehouse"; uv run pytest tests/acceptance/test_etapa_4.py -m acceptance -s
 ```
+
+Resultado: localmente (membro do grupo) 5 testes passaram e 1 foi pulado; no CD (service principal, fora do grupo, execução 50696913650) também 5 passaram e 1 foi pulado. O teste pulado em cada lado é o que só vale para o outro lado, então juntas as duas execuções cobrem os 6.
 
 Evidência: [docs/evidencias/etapa-4.md](../evidencias/etapa-4.md).
 

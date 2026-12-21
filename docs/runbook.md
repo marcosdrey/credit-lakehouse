@@ -119,3 +119,10 @@ O job `credit-lakehouse-daily` manda e-mail de falha para o endereço da variáv
 - **Onde olhar:** `docs/evidencias/etapa-4-desempenho.json`, campo `result_from_cache` de cada execução.
 - **Causa:** a Statement Execution API abre uma sessão por chamada, então `SET use_cached_result = false` não chega à consulta. O cache de resultados ignora comentários e é consultado depois do *constant folding*, então nem `/* nonce */` nem `AND 123 > 0` mudam a chave do cache.
 - **Correção:** um predicado sempre verdadeiro **sobre os dados**, com um literal novo a cada execução (`saldo_devedor > -<n>`), como faz `tools/perf/benchmark.py`.
+
+## Tarefa falha com `UC_RESOURCE_QUOTA_EXCEEDED` (cota de 500 tabelas do metastore)
+
+- **Onde olhar:** log da tarefa (no CD da etapa 4 foi a `governanca`): `Cannot create 1 Table(s) in Metastore ... (estimated count: N, limit: 500)`.
+- **Causa:** a Free Edition permite no máximo **500 tabelas no metastore inteiro**, somando todos os catálogos da conta. Os schemas de pipeline contam também as tabelas internas (o Silver mostra 14 e conta 35).
+- **Como medir de verdade:** `w.resource_quotas.list_quotas()` devolve valores **em cache**, que podem ficar um dia sem atualizar (visto em 2026-12-21: `list_quotas` mostrava 517, com o último recálculo da véspera). `w.resource_quotas.get_quota("metastore", <metastore_id>, "table-quota")` força o recálculo e mostrou 446 na mesma hora. Use sempre o `get_quota` antes de concluir que a cota continua cheia. Doc: https://docs.databricks.com/api/uc-resource-quotas/v1/get-quota
+- **Correção:** apagar tabelas que não se usam mais (sandboxes de teste, projetos antigos), sempre com autorização do dono. Depois, conferir com `get_quota` e repetir a execução (`gh run rerun <id>` no CD).
