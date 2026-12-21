@@ -10,10 +10,11 @@
 | 5. Semântica e consumo | não iniciada | — | — |
 
 ## Onde paramos
-Etapa 4 no PR #11: os testes locais e o deploy em dev (job com 9 tarefas verdes) passam, e o aceite local passou (5 de 6 testes; o 6º, máscara vista de fora do grupo, roda no CD como service principal). O CI do PR está bloqueado na permissão ASSIGN da tag `pii` para o service principal (passo do Marcos abaixo). Depois dela: CI verde, merge, CD e a seção 3 de `docs/evidencias/etapa-4.md`.
+Etapa 4: PR #11 na `main` com CI verde (o teste de ponta a ponta como service principal rodou as 9 tarefas, inclusive `governanca` e `etiquetar_pii`); deploy de dev do Marcos verde e aceite local 5 de 6. O CD de dev (run 50696913650, 2 tentativas) falha na tarefa `governanca` por cota do metastore (`UC_RESOURCE_QUOTA_EXCEEDED`, estimada em 517/500), não por código. Em 2026-12-20 o sandbox local foi apagado com autorização do Marcos (pipeline, `credit_dev.tmp_sbx_local`, `tmp_sbx_local_silver` e o schema `tmp_sbx_local` do Lakebase), mas a contagem é recalculada de tempos em tempos e ainda não caiu. Próximo passo: quando `w.resource_quotas.list_quotas()` mostrar `table-quota` abaixo de 500, rodar de novo o CD (`gh run rerun 50696913650`), conferir o teste de aceite como service principal e completar a seção 3 de `docs/evidencias/etapa-4.md`; então a etapa 4 fecha.
 
 ## Pendências do Marcos
-- [ ] Dar ao service principal `credit-lakehouse-ci` a permissão **ASSIGN** na governed tag `pii` (só pela interface: Catalog → Govern → Governed Tags → `pii` → Permissions → Grant permissions). Sem ela, o CI e o CD falham ao marcar as colunas de PII
+- [x] ~~Dar ao service principal `credit-lakehouse-ci` a permissão ASSIGN na governed tag `pii`~~ (feito em 2026-12-20; o CI passou a marcar as colunas)
+- [x] ~~Liberar vagas na cota de 500 tabelas~~ (autorizado e apagado o sandbox local em 2026-12-20; esperando a contagem recalcular). Os 7 `tmp_accept_*` do catálogo espelho `credit_core_dev` (42 vagas) não podem ser apagados: o catálogo é somente leitura. Se a cota apertar de novo, só apagar projetos antigos da conta resolve
 - [ ] Gravar o e-mail dos alertas de falha do job como variável do GitHub (fica fora do repositório público): `gh variable set ALERT_EMAIL --body "seu-email@exemplo.com"`. Sem ela, o CD de dev não manda e-mail, e o release para prod falha de propósito
 - [x] ~~Liberar vagas na cota de 500 tabelas do metastore~~ (autorizado e apagados os 7 schemas `tmp_accept_*`; a contagem caiu de 504 para 337). Atenção: as etapas 4 e 5 e o deploy de prod vão criar mais tabelas; se a cota apertar de novo, apagar projetos antigos da conta
 - [x] Atualizar a CLI do Databricks para 1.x (`winget upgrade Databricks.DatabricksCLI`)
