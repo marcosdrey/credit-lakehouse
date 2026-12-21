@@ -6,14 +6,15 @@
 | 1. Ingestão | concluída | #4, #5 | docs/guia/etapa-1.md |
 | 2. Silver | concluída | #6, #7 | docs/guia/etapa-2.md |
 | 3. Gold e orquestração | concluída | #8, #9, #10 | docs/guia/etapa-3.md |
-| 4. Otimização e governança | em andamento | #11 | docs/guia/etapa-4.md |
+| 4. Otimização e governança | concluída | #11, #12 | docs/guia/etapa-4.md |
 | 5. Semântica e consumo | não iniciada | — | — |
 
 ## Onde paramos
-Etapa 4 no PR #11: os testes locais e o deploy em dev (job com 9 tarefas verdes) passam, e o aceite local passou (5 de 6 testes; o 6º, máscara vista de fora do grupo, roda no CD como service principal). O CI do PR está bloqueado na permissão ASSIGN da tag `pii` para o service principal (passo do Marcos abaixo). Depois dela: CI verde, merge, CD e a seção 3 de `docs/evidencias/etapa-4.md`.
+Etapa 4 concluída em 2026-12-21. O CD de dev (run 50696913650, tentativa 3) passou depois que a cota de tabelas voltou a 446/500: job de ponta a ponta verde e aceite como service principal com 5 testes passando e 1 pulado (máscara fora do grupo, filtro de linha, tags). Próximo: etapa 5 (semântica e consumo). Atenção à cota: a etapa 5 cria metric views e uma synced table; meça com `get_quota` antes (runbook).
 
 ## Pendências do Marcos
-- [ ] Dar ao service principal `credit-lakehouse-ci` a permissão **ASSIGN** na governed tag `pii` (só pela interface: Catalog → Govern → Governed Tags → `pii` → Permissions → Grant permissions). Sem ela, o CI e o CD falham ao marcar as colunas de PII
+- [x] ~~Dar ao service principal `credit-lakehouse-ci` a permissão ASSIGN na governed tag `pii`~~ (feito em 2026-12-20; o CI passou a marcar as colunas)
+- [x] ~~Liberar vagas na cota de 500 tabelas~~ (autorizado e apagado o sandbox local em 2026-12-20; `get_quota` confirmou 446/500 em 2026-12-21). Os 7 `tmp_accept_*` do catálogo espelho `credit_core_dev` (42 vagas) não podem ser apagados: o catálogo é somente leitura. Se a cota apertar de novo, só apagar projetos antigos da conta resolve
 - [ ] Gravar o e-mail dos alertas de falha do job como variável do GitHub (fica fora do repositório público): `gh variable set ALERT_EMAIL --body "seu-email@exemplo.com"`. Sem ela, o CD de dev não manda e-mail, e o release para prod falha de propósito
 - [x] ~~Liberar vagas na cota de 500 tabelas do metastore~~ (autorizado e apagados os 7 schemas `tmp_accept_*`; a contagem caiu de 504 para 337). Atenção: as etapas 4 e 5 e o deploy de prod vão criar mais tabelas; se a cota apertar de novo, apagar projetos antigos da conta
 - [x] Atualizar a CLI do Databricks para 1.x (`winget upgrade Databricks.DatabricksCLI`)
@@ -24,7 +25,7 @@ Etapa 4 no PR #11: os testes locais e o deploy em dev (job com 9 tarefas verdes)
 - [ ] Renovar o segredo OAuth do CI antes de vencer (gerado em 2026-12-20, validade de 730 dias)
 
 ## Não confirmado
-- Cota de tabelas do metastore: os schemas de pipeline contam as tabelas internas (o Silver de dev mostra 13 e conta 33). A contagem é recalculada de tempos em tempos: depois de apagar 42 tabelas, ela caiu 167. Não confirmado por quanto tempo uma tabela apagada continua contando
+- Cota de tabelas do metastore: os schemas de pipeline contam as tabelas internas (o Silver de dev mostra 14 e conta 35). `list_quotas()` devolve um valor em cache, enquanto `get_quota()` força o recálculo (confirmado em 2026-12-21: 517 em cache, 446 recalculado). Ainda não confirmado se uma tabela apagada sai da contagem já no primeiro `get_quota`
 - Deploy em prod da etapa 3: prod nunca recebeu deploy, então a troca de tipo da `dim_cliente` não o afeta. Mas qualquer mudança futura de tipo de tabela de pipeline exige apagar a tabela antiga antes (runbook)
 - Se um analista precisa de `EXECUTE` nas funções de máscara e filtro para consultar a `dim_cliente`: a doc diz que o filtro roda com os direitos de quem o definiu, mas o projeto não tem um usuário analista para testar
 - Por quanto tempo um Volume apagado continua na contagem do limite de 50: não está na doc; observado que não cai na hora

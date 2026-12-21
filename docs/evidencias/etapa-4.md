@@ -96,4 +96,25 @@ mapped ['0001', '0002']: dim_cliente returns branches ['0001', '0002']
 
 ## 3. CD (fora do grupo)
 
-_Preenchido depois do merge: execução do CD com o passo "Acceptance (governance, as the service principal)"._
+Execução do CD [50696913650](https://github.com/marcosdrey/credit-lakehouse/actions/runs/50696913650), tentativa 3, em 2026-12-21, depois que a cota de tabelas do metastore voltou a 446/500 (as tentativas 1 e 2 falharam na tarefa `governanca` com `UC_RESOURCE_QUOTA_EXCEEDED`, não por código; ver o runbook).
+
+- Deploy do bundle em dev: 15 s.
+- Job `[dev credit_lakehouse_ci] credit-lakehouse-daily` de ponta a ponta: `TERMINATED SUCCESS` em 6 min 44 s, com as 9 tarefas (inclusive `governanca` e `etiquetar_pii`).
+- Teste de aceite como o service principal `credit-lakehouse-ci`, que **não** está no grupo `engenharia`:
+
+```
+uv run pytest tests/acceptance/test_etapa_4.py -m acceptance -s
+slowest: q2_inadimplencia_produto_segmento 889 ms -> 667 ms
+*** (outside engenharia) sees, e.g.: [['*********46', None], ['*********08', None]]
+mapped ['0001', '0002']: dim_cliente returns branches ['0001', '0002']
+======================== 5 passed, 1 skipped in 35.15s =========================
+```
+
+O teste pulado é `test_cpf_is_clear_inside_the_group`, que só vale para quem está no grupo e passou na execução local da seção 2. Somando as duas execuções, os 6 testes passaram:
+
+| Identidade | No grupo `engenharia`? | CPF/CNPJ | Renda |
+|---|---|---|---|
+| Marcos (seção 2) | sim | 11 ou 14 dígitos | preenchida |
+| `credit-lakehouse-ci` (esta seção) | não | `*********46` (só os 2 últimos dígitos) | `NULL` |
+
+**Pronto quando:** provado. A consulta mais lenta (`q2`) caiu de 889 para 667 ms, lendo 632 → 9,9 MB, com as métricas do query profile (seção 1). A máscara de CPF muda de acordo com o grupo de quem consulta (seções 2 e 3).
