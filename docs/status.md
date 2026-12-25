@@ -18,13 +18,13 @@ Quando o compute voltar, nesta ordem:
 3. `bundle deploy -t dev`, `bundle run -t dev diario`, `bundle run -t dev consulta` e `tests/acceptance/test_etapa_5.py`. Abrir o dashboard e o app e conferir na tela.
 4. Fazer as 5 perguntas de `semantic/genie.yml` ao Genie e guardar as respostas.
 5. PR, CI, merge e CD. Depois: evidência, guia da etapa 5, README e ADR 0011 como aceito.
-6. Resolver a cota de tabelas (pendência abaixo) **antes** da tag `v1.0.0`.
+6. Apagar a cópia pessoal de dev (já autorizado, ver abaixo), conferir a cota com `get_quota` e só então criar a tag `v1.0.0`.
 
 ## Pendências do Marcos
 - [x] ~~Dar ao service principal `credit-lakehouse-ci` a permissão ASSIGN na governed tag `pii`~~ (feito em 2026-12-20; o CI passou a marcar as colunas)
 - [x] ~~Liberar vagas na cota de 500 tabelas~~ (autorizado e apagado o sandbox local em 2026-12-20; `get_quota` confirmou 446/500 em 2026-12-21). Os 7 `tmp_accept_*` do catálogo espelho `credit_core_dev` (42 vagas) não podem ser apagados: o catálogo é somente leitura. Se a cota apertar de novo, só apagar projetos antigos da conta resolve
 - [x] ~~Gravar o e-mail dos alertas como variável do GitHub (`ALERT_EMAIL`)~~ (gravado em 2026-12-20; conferido em 2026-12-25)
-- [ ] Antes da `v1.0.0`: autorizar apagar a cópia pessoal de dev (`databricks bundle destroy -t dev`, schemas `dev_marcos_andrey_2838_*`, 60 tabelas). Prod precisa de cerca de 63 tabelas, e só há 53 vagas (447/500 em 2026-12-25). A cópia do CI (`dev_credit_lakehouse_ci_*`) continua
+- [x] Apagar a cópia pessoal de dev: **autorizado pelo Marcos em 2026-12-25, ainda não apagada**. Fazer depois de validar a etapa 5 nela e antes da `v1.0.0` (`databricks bundle destroy -t dev`, schemas `dev_marcos_andrey_2838_*`, 60 tabelas). Prod precisa de cerca de 63 tabelas, e só há 53 vagas (447/500 em 2026-12-25). A cópia do CI (`dev_credit_lakehouse_ci_*`) continua
 - [x] ~~Liberar vagas na cota de 500 tabelas do metastore~~ (autorizado e apagados os 7 schemas `tmp_accept_*`; a contagem caiu de 504 para 337). Atenção: as etapas 4 e 5 e o deploy de prod vão criar mais tabelas; se a cota apertar de novo, apagar projetos antigos da conta
 - [x] Atualizar a CLI do Databricks para 1.x (`winget upgrade Databricks.DatabricksCLI`)
 - [x] Login com o perfil do projeto (`databricks auth login --profile credit-lakehouse`)
