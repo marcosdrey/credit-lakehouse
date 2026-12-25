@@ -24,6 +24,8 @@ jobs:
       # Without it the bundle falls back to the deploying identity, which for the CI
       # service principal is not an e-mail address: no alert would be sent.
       ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+      # App names are unique in the workspace; the default is for a person's own deploy.
+      BUNDLE_VAR_app_name: credit-consulta-dev
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -36,9 +38,16 @@ jobs:
         run: |
           if [ -n "$ALERT_EMAIL" ]; then export BUNDLE_VAR_alert_email="$ALERT_EMAIL"; fi
           databricks bundle run -t dev diario
+      # The job has just granted the app access to the synced table. Deploys the app code
+      # and starts it (Free Edition stops it after 24 h).
+      - name: Deploy and start the app
+        run: databricks bundle run -t dev consulta
       # Stage 4 "done when", the half only an identity outside `engenharia` can prove:
       # the CI service principal reads dim_cliente with CPF masked (tests/acceptance).
       - name: Acceptance (governance, as the service principal)
         run: |
           uv sync --locked
           uv run pytest tests/acceptance/test_etapa_4.py -m acceptance -s
+      # Stage 5 "done when": dashboard source, app and Gold show the same numbers.
+      - name: Acceptance (same numbers everywhere)
+        run: uv run pytest tests/acceptance/test_etapa_5.py -m acceptance -s

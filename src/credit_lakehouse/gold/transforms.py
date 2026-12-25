@@ -391,6 +391,67 @@ def expected_loss_product(
     return out.withColumn("perda_esperada", loss)
 
 
+def mask_document(col: Column) -> Column:
+    """Only the last two digits, like governanca.mascara_cpf_cnpj.
+
+    Masked here and not only by Unity Catalog: the row leaves for Postgres, where the
+    column masks of Unity Catalog do not apply, and a job run by someone in
+    ``engenharia`` reads the document in clear. Masking a masked value changes nothing.
+    """
+    hidden = F.greatest(F.length(col) - 2, F.lit(0))
+    return F.concat(F.expr("repeat('*', 20)").substr(F.lit(1), hidden), F.right(col, F.lit(2)))
+
+
+def customer_summary(
+    dim_cliente: DataFrame, fact: DataFrame, parametros: DataFrame, month: str | None
+) -> DataFrame:
+    """Every customer with the position at ``month`` (zeros without open contracts).
+
+    Full outer join: a contract whose customer is missing from the dimension still
+    counts, so the totals always equal the fact's.
+    """
+    customers = dim_cliente.where(
+        F.col("versao_atual") & (F.col("sk_cliente") != UNKNOWN_KEY)
+    ).select(
+        "cliente_id",
+        "nome",
+        mask_document(F.col("cpf_cnpj")).alias("cpf_cnpj_mascarado"),
+        "tipo_pessoa",
+        "segmento",
+        "agencia",
+    )
+    loss = F.col("saldo_devedor") * F.col("pd") * F.col("lgd")
+    position = (
+        fact.where(F.col("mes_referencia") == F.lit(month))
+        .join(parametros.select("faixa_atraso", "pd", "lgd"), "faixa_atraso", "left")
+        .groupBy("cliente_id")
+        .agg(
+            F.count("*").alias("qtd_contratos"),
+            F.count(_over90()).alias("qtd_contratos_over90"),
+            F.sum("saldo_devedor").alias("saldo_devedor"),
+            F.sum("saldo_vencido").alias("saldo_vencido"),
+            F.sum(_over90()).alias("saldo_over90"),
+            F.max("dias_atraso").alias("dias_atraso"),
+            F.max("estagio_risco").alias("estagio_risco"),
+            F.sum(loss).alias("perda_esperada"),
+        )
+    )
+    zeros = [
+        "qtd_contratos",
+        "qtd_contratos_over90",
+        "saldo_devedor",
+        "saldo_vencido",
+        "saldo_over90",
+        "dias_atraso",
+        "perda_esperada",
+    ]
+    return (
+        customers.join(position, "cliente_id", "full")
+        .fillna(0, subset=zeros)
+        .withColumn("mes_referencia", F.lit(month).cast("STRING"))
+    )
+
+
 # --- reconciliation ------------------------------------------------------------------------
 
 

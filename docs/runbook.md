@@ -126,3 +126,14 @@ O job `credit-lakehouse-daily` manda e-mail de falha para o endereço da variáv
 - **Causa:** a Free Edition permite no máximo **500 tabelas no metastore inteiro**, somando todos os catálogos da conta. Os schemas de pipeline contam também as tabelas internas (o Silver mostra 14 e conta 35).
 - **Como medir de verdade:** `w.resource_quotas.list_quotas()` devolve valores **em cache**, que podem ficar um dia sem atualizar (visto em 2026-12-21: `list_quotas` mostrava 517, com o último recálculo da véspera). `w.resource_quotas.get_quota("metastore", <metastore_id>, "table-quota")` força o recálculo e mostrou 446 na mesma hora. Use sempre o `get_quota` antes de concluir que a cota continua cheia. Doc: https://docs.databricks.com/api/uc-resource-quotas/v1/get-quota
 - **Correção:** apagar tabelas que não se usam mais (sandboxes de teste, projetos antigos), sempre com autorização do dono. Depois, conferir com `get_quota` e repetir a execução (`gh run rerun <id>` no CD).
+
+## Todo o compute responde `Cannot create the resource, please try again later`
+
+- **Onde olhar:** três testes rápidos dão a mesma resposta. O SQL warehouse não sai de `STOPPED`; o Databricks Connect falha com `DENY_NEW_AND_EXISTING_RESOURCES`; o Lakebase responde `The endpoint has been disabled` (visto em 2026-12-25).
+- **Causa provável:** cota da Free Edition estourada. A doc diz que o compute fica desligado até o fim do dia e, em casos extremos, até o fim do mês. A mensagem não cita a cota, então a causa não está confirmada.
+- **Correção:** esperar. Os dados e as configurações ficam. Não reative o endpoint do Lakebase à força. `bundle validate` e os testes unitários sem Spark continuam funcionando. Doc: https://docs.databricks.com/aws/en/getting-started/free-edition-limitations
+
+## `bundle validate -t prod` falha na máquina com `apps do not support a setting a run_as user that is different from the owner`
+
+- **Causa:** em prod o `run_as` é o service principal do CI, e um app só pode rodar como quem faz o deploy.
+- **Correção:** nenhuma. O CI valida e publica prod com o próprio service principal. Na máquina, valide só `-t dev`.

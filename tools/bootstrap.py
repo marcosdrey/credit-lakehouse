@@ -13,7 +13,8 @@ What it creates:
 - Unity Catalog catalogs ``credit_dev`` and ``credit_prod``;
 - read-only UC catalogs ``credit_core_dev`` / ``credit_core_prod`` registered from
   the Lakebase database of each branch;
-- grants for the CI service principal;
+- grants for the CI service principal (stage 5, ADR 0011: also CREATE on the registered
+  Lakebase catalogs and CAN MANAGE on the project, for the synced table and the app);
 - (stage 4, ADR 0010) account groups ``analistas`` and ``engenharia`` (the person
   running this script joins ``engenharia``), the governed tag ``pii`` and the catalog
   grants of the two groups.
@@ -129,6 +130,20 @@ def ensure_ci_role(w: WorkspaceClient, branch: str, application_id: str) -> None
         ).wait()
 
 
+def ensure_ci_manages_project(w: WorkspaceClient, application_id: str) -> None:
+    """Adding a Lakebase database to an app requires CAN MANAGE on the project."""
+    log(f"CAN_MANAGE on project {PROJECT} for the CI service principal")
+    w.api_client.do(
+        "PATCH",
+        f"/api/2.0/permissions/database-projects/{PROJECT}",
+        body={
+            "access_control_list": [
+                {"service_principal_name": application_id, "permission_level": "CAN_MANAGE"}
+            ]
+        },
+    )
+
+
 def ensure_lakebase_catalog(w: WorkspaceClient, branch: str, catalog_id: str) -> None:
     try:
         w.postgres.get_catalog(f"catalogs/{catalog_id}")
@@ -198,6 +213,7 @@ def main() -> None:
     warehouse = next(iter(w.warehouses.list())).id
 
     ensure_project(w)
+    ensure_ci_manages_project(w, sp)
     ensure_account_group(w, "analistas")
     ensure_account_group(w, "engenharia", w.current_user.me().id)
     ensure_pii_tag(w)
@@ -217,7 +233,9 @@ def main() -> None:
         sql(
             w,
             warehouse,
-            f"GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG {lakebase_catalog} TO `{sp}`",
+            # CREATE: the sincronizar_app task creates the synced table there (ADR 0011)
+            "GRANT USE CATALOG, USE SCHEMA, SELECT, CREATE SCHEMA, CREATE TABLE "
+            f"ON CATALOG {lakebase_catalog} TO `{sp}`",
         )
     log("done")
 

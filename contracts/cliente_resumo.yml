@@ -1,0 +1,50 @@
+# Data contract of the cliente_resumo product (see carteira_por_safra.yml).
+# Consumer: the app, through the Lakebase synced table.
+produto: cliente_resumo
+versao: 1.0.0
+dono: Time de dados de crédito (credit-lakehouse)
+descricao: >
+  Posição de cada cliente no último mês fechado: contratos, saldo, atraso, estágio de
+  risco e perda esperada didática. CPF/CNPJ já mascarado e sem renda, porque a linha sai
+  do Unity Catalog e vai para o Postgres que atende o app.
+pergunta: Qual é a posição atual deste cliente?
+frequencia: Diária (job credit-lakehouse-daily); refeita inteira em toda execução
+chave: [cliente_id]
+# Empty is valid until the first month closes (a brand-new environment).
+nao_vazia_se: EXISTS (SELECT 1 FROM {gold}._controle_gold WHERE ultimo_mes_fechado IS NOT NULL)
+colunas:
+  - {nome: cliente_id, tipo: INT, obrigatoria: true, descricao: "Cliente"}
+  - {nome: nome, tipo: STRING, obrigatoria: false, descricao: "Nome fictício"}
+  - {nome: cpf_cnpj_mascarado, tipo: STRING, obrigatoria: false, descricao: "Só os dois últimos dígitos"}
+  - {nome: tipo_pessoa, tipo: STRING, obrigatoria: false, descricao: "PF ou PJ"}
+  - {nome: segmento, tipo: STRING, obrigatoria: false, descricao: "Segmento atual"}
+  - {nome: agencia, tipo: STRING, obrigatoria: false, descricao: "Agência atual"}
+  - {nome: mes_referencia, tipo: STRING, obrigatoria: false, descricao: "Último mês fechado, yyyy-MM"}
+  - {nome: qtd_contratos, tipo: BIGINT, obrigatoria: true, descricao: "Contratos com saldo"}
+  - {nome: qtd_contratos_over90, tipo: BIGINT, obrigatoria: true, descricao: "Contratos com mais de 90 dias de atraso"}
+  - {nome: saldo_devedor, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Saldo devedor em R$"}
+  - {nome: saldo_vencido, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Saldo vencido em R$"}
+  - {nome: saldo_over90, tipo: "DECIMAL(18,2)", obrigatoria: true, descricao: "Saldo com mais de 90 dias de atraso"}
+  - {nome: dias_atraso, tipo: INT, obrigatoria: true, descricao: "Pior atraso entre os contratos"}
+  - {nome: estagio_risco, tipo: INT, obrigatoria: false, descricao: "Pior estágio; nulo sem contratos"}
+  - {nome: perda_esperada, tipo: "DECIMAL(28,10)", obrigatoria: true, descricao: "PD × LGD × EAD, sem arredondar"}
+  - {nome: _processado_em, tipo: TIMESTAMP, obrigatoria: true, descricao: "Quando a linha foi gravada"}
+regras:
+  - nome: documento_sempre_mascarado
+    descricao: Nenhum CPF ou CNPJ em claro sai para o app
+    expressao: cpf_cnpj_mascarado IS NULL OR cpf_cnpj_mascarado RLIKE '^[*]+[0-9]{2}$'
+  - nome: soma_igual_a_fct_carteira_mensal
+    descricao: Saldo e contratos somados são iguais aos da fct_carteira_mensal no mesmo mês
+    sql: |
+      SELECT count(*) FROM (
+        SELECT mes_referencia, sum(saldo_devedor) AS s, sum(qtd_contratos) AS q
+        FROM {gold}.cliente_resumo WHERE mes_referencia IS NOT NULL GROUP BY 1
+      ) r LEFT JOIN (
+        SELECT mes_referencia, sum(saldo_devedor) AS s, count(*) AS q
+        FROM {gold}.fct_carteira_mensal GROUP BY 1
+      ) f USING (mes_referencia)
+      WHERE NOT (r.s <=> f.s AND r.q <=> f.q)
+  - nome: um_unico_mes
+    descricao: Todas as linhas são do mesmo mês de referência
+    sql: |
+      SELECT greatest(count(DISTINCT mes_referencia) - 1, 0) FROM {gold}.cliente_resumo

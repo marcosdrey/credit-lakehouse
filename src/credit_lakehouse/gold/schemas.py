@@ -223,6 +223,34 @@ RECONCILIACAO = TableSpec(
     ),
 )
 
+CLIENTE_RESUMO = TableSpec(
+    "cliente_resumo",
+    "Data product served to the app (synced to Lakebase): one row per customer with the "
+    "position at the last closed month. CPF/CNPJ is stored already masked, no income",
+    (
+        _c("cliente_id", "INT", "Customer id (key)"),
+        _c("nome", "STRING", "Customer name (fictional)"),
+        _c("cpf_cnpj_mascarado", "STRING", "CPF/CNPJ with only the last two digits"),
+        _c("tipo_pessoa", "STRING", "PF (individual) or PJ (company)"),
+        _c("segmento", "STRING", "Current segment of the customer"),
+        _c("agencia", "STRING", "Current branch code"),
+        _c("mes_referencia", "STRING", "Last closed month, yyyy-MM; null before the first"),
+        _c("qtd_contratos", "BIGINT", "Contracts with balance"),
+        _c("qtd_contratos_over90", "BIGINT", "Contracts more than 90 days late"),
+        _c("saldo_devedor", MONEY, "Outstanding principal in BRL"),
+        _c("saldo_vencido", MONEY, "Overdue principal in BRL"),
+        _c("saldo_over90", MONEY, "Balance of contracts more than 90 days late"),
+        _c("dias_atraso", "INT", "Worst days late among the contracts"),
+        _c("estagio_risco", "INT", "Worst risk stage; null without contracts"),
+        _c(
+            "perda_esperada",
+            "DECIMAL(28,10)",
+            "Didactic PD x LGD x EAD, not rounded so the sum of customers is exact",
+        ),
+        PROCESSED,
+    ),
+)
+
 CONTROLE_GOLD = TableSpec(
     "_controle_gold",
     "Watermark of the gold_incremental task (moves only after every table is written)",
@@ -236,7 +264,14 @@ CONTROLE_GOLD = TableSpec(
 
 PIPELINE_TABLES = (DIM_CLIENTE, DIM_PRODUTO, DIM_TEMPO, DIM_SAFRA, FCT_PAGAMENTOS)
 PRODUCTS = (CARTEIRA_POR_SAFRA, INADIMPLENCIA_OVER90, PROVISAO_PERDA_ESPERADA)
-TASK_TABLES = (FCT_CARTEIRA_MENSAL, PARAMETROS_RISCO, *PRODUCTS, RECONCILIACAO, CONTROLE_GOLD)
+TASK_TABLES = (
+    FCT_CARTEIRA_MENSAL,
+    PARAMETROS_RISCO,
+    *PRODUCTS,
+    RECONCILIACAO,
+    CLIENTE_RESUMO,
+    CONTROLE_GOLD,
+)
 
 # Merge keys of the tables the task writes month by month.
 MONTHLY_KEYS: dict[str, tuple[str, ...]] = {

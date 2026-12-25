@@ -289,6 +289,7 @@ GOLD_TABLES = (
     "inadimplencia_over90",
     "provisao_perda_esperada",
     "reconciliacao",
+    "cliente_resumo",
 )
 
 

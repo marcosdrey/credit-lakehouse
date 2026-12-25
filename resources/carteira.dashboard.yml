@@ -1,0 +1,337 @@
+# AI/BI dashboard "Carteira de crédito". Its only dataset is the metric view, so every
+# number is a MEASURE() defined in semantic/carteira_credito.yml and no formula lives here.
+# The definition is inline (not a .lvdash.json file) because the bundle only replaces
+# ${...} inside its own YAML, and the metric view name changes per environment.
+# embed_credentials: false = each viewer's own Unity Catalog permissions apply.
+# Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/resources#dashboard
+resources:
+  dashboards:
+    carteira:
+      display_name: Carteira de crédito
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      serialized_dashboard:
+        datasets:
+          - name: carteira
+            displayName: Carteira de crédito (metric view)
+            asset_name: ${var.catalog}.${resources.schemas.gold.name}.carteira_credito
+        pages:
+          - name: carteira
+            displayName: Carteira
+            pageType: PAGE_TYPE_CANVAS
+            layout:
+              - widget:
+                  name: f_mes
+                  queries:
+                    - name: q_f_mes
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: mes_referencia
+                            expression: '`mes_referencia`'
+                        disaggregated: false
+                  spec:
+                    version: 2
+                    widgetType: filter-multi-select
+                    encodings:
+                      fields:
+                        - fieldName: mes_referencia
+                          displayName: Mês de referência
+                          queryName: q_f_mes
+                    frame:
+                      showTitle: true
+                      title: Mês de referência
+                position:
+                  x: 0
+                  y: 0
+                  width: 2
+                  height: 1
+              - widget:
+                  name: f_produto
+                  queries:
+                    - name: q_f_produto
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: produto
+                            expression: '`produto`'
+                        disaggregated: false
+                  spec:
+                    version: 2
+                    widgetType: filter-multi-select
+                    encodings:
+                      fields:
+                        - fieldName: produto
+                          displayName: Produto
+                          queryName: q_f_produto
+                    frame:
+                      showTitle: true
+                      title: Produto
+                position:
+                  x: 2
+                  y: 0
+                  width: 2
+                  height: 1
+              - widget:
+                  name: f_segmento
+                  queries:
+                    - name: q_f_segmento
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: segmento
+                            expression: '`segmento`'
+                        disaggregated: false
+                  spec:
+                    version: 2
+                    widgetType: filter-multi-select
+                    encodings:
+                      fields:
+                        - fieldName: segmento
+                          displayName: Segmento
+                          queryName: q_f_segmento
+                    frame:
+                      showTitle: true
+                      title: Segmento
+                position:
+                  x: 4
+                  y: 0
+                  width: 2
+                  height: 1
+              - widget:
+                  name: k_saldo
+                  queries:
+                    - name: main_query
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: measure(saldo_devedor)
+                            expression: MEASURE(`saldo_devedor`)
+                        disaggregated: false
+                  spec:
+                    version: 2
+                    widgetType: counter
+                    encodings:
+                      value:
+                        fieldName: measure(saldo_devedor)
+                        displayName: Saldo devedor (R$)
+                    frame:
+                      showTitle: true
+                      title: Saldo devedor (R$)
+                      showDescription: true
+                      description: Último mês do filtro
+                position:
+                  x: 0
+                  y: 1
+                  width: 2
+                  height: 2
+              - widget:
+                  name: k_over90
+                  queries:
+                    - name: main_query
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: measure(pct_over90)
+                            expression: MEASURE(`pct_over90`)
+                        disaggregated: false
+                  spec:
+                    version: 2
+                    widgetType: counter
+                    encodings:
+                      value:
+                        fieldName: measure(pct_over90)
+                        displayName: Over 90 (%)
+                    frame:
+                      showTitle: true
+                      title: Over 90 (%)
+                      showDescription: true
+                      description: Último mês do filtro
+                position:
+                  x: 2
+                  y: 1
+                  width: 2
+                  height: 2
+              - widget:
+                  name: k_provisao
+                  queries:
+                    - name: main_query
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: measure(provisao_estimada)
+                            expression: MEASURE(`provisao_estimada`)
+                        disaggregated: false
+                  spec:
+                    version: 2
+                    widgetType: counter
+                    encodings:
+                      value:
+                        fieldName: measure(provisao_estimada)
+                        displayName: Provisão estimada (R$)
+                    frame:
+                      showTitle: true
+                      title: Provisão estimada (R$)
+                      showDescription: true
+                      description: Último mês do filtro
+                position:
+                  x: 4
+                  y: 1
+                  width: 2
+                  height: 2
+              - widget:
+                  name: c_saldo
+                  queries:
+                    - name: main_query
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: mes_referencia
+                            expression: '`mes_referencia`'
+                          - name: measure(saldo_devedor)
+                            expression: MEASURE(`saldo_devedor`)
+                        disaggregated: false
+                  spec:
+                    version: 3
+                    widgetType: line
+                    encodings:
+                      x:
+                        fieldName: mes_referencia
+                        scale:
+                          type: categorical
+                        displayName: Mês
+                      y:
+                        fieldName: measure(saldo_devedor)
+                        scale:
+                          type: quantitative
+                        displayName: Saldo devedor (R$)
+                    frame:
+                      showTitle: true
+                      title: Evolução do saldo
+                position:
+                  x: 0
+                  y: 3
+                  width: 3
+                  height: 6
+              - widget:
+                  name: c_safra
+                  queries:
+                    - name: main_query
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: meses_desde_origem
+                            expression: '`meses_desde_origem`'
+                          - name: measure(pct_over90)
+                            expression: MEASURE(`pct_over90`)
+                          - name: safra
+                            expression: '`safra`'
+                        disaggregated: false
+                  spec:
+                    version: 3
+                    widgetType: line
+                    encodings:
+                      x:
+                        fieldName: meses_desde_origem
+                        scale:
+                          type: quantitative
+                        displayName: Meses desde a origem
+                      y:
+                        fieldName: measure(pct_over90)
+                        scale:
+                          type: quantitative
+                        displayName: Over 90 (%)
+                      color:
+                        fieldName: safra
+                        scale:
+                          type: categorical
+                        displayName: Safra
+                    frame:
+                      showTitle: true
+                      title: Curva de safra
+                      showDescription: true
+                      description: Cada linha é uma safra de concessão
+                position:
+                  x: 3
+                  y: 3
+                  width: 3
+                  height: 6
+              - widget:
+                  name: c_over90
+                  queries:
+                    - name: main_query
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: produto
+                            expression: '`produto`'
+                          - name: measure(pct_over90)
+                            expression: MEASURE(`pct_over90`)
+                          - name: segmento
+                            expression: '`segmento`'
+                        disaggregated: false
+                  spec:
+                    version: 3
+                    widgetType: bar
+                    encodings:
+                      x:
+                        fieldName: produto
+                        scale:
+                          type: categorical
+                        displayName: Produto
+                      y:
+                        fieldName: measure(pct_over90)
+                        scale:
+                          type: quantitative
+                        displayName: Over 90 (%)
+                      color:
+                        fieldName: segmento
+                        scale:
+                          type: categorical
+                        displayName: Segmento
+                    frame:
+                      showTitle: true
+                      title: Over 90 por produto e segmento
+                    mark:
+                      layout: group
+                position:
+                  x: 0
+                  y: 9
+                  width: 3
+                  height: 6
+              - widget:
+                  name: c_provisao
+                  queries:
+                    - name: main_query
+                      query:
+                        datasetName: carteira
+                        fields:
+                          - name: estagio_risco
+                            expression: '`estagio_risco`'
+                          - name: measure(provisao_estimada)
+                            expression: MEASURE(`provisao_estimada`)
+                        disaggregated: false
+                  spec:
+                    version: 3
+                    widgetType: bar
+                    encodings:
+                      x:
+                        fieldName: estagio_risco
+                        scale:
+                          type: categorical
+                        displayName: Estágio de risco
+                      y:
+                        fieldName: measure(provisao_estimada)
+                        scale:
+                          type: quantitative
+                        displayName: Provisão estimada (R$)
+                    frame:
+                      showTitle: true
+                      title: Provisão por estágio
+                      showDescription: true
+                      description: 'Didática: PD x LGD x EAD com parâmetros fixos'
+                position:
+                  x: 3
+                  y: 9
+                  width: 3
+                  height: 6

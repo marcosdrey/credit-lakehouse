@@ -17,10 +17,13 @@ credit-ingest = "credit_lakehouse.ingestion.main:main"
 credit-gold = "credit_lakehouse.gold.main:main"
 credit-quality = "credit_lakehouse.quality.main:main"
 credit-governance = "credit_lakehouse.governance.main:main"
+credit-semantic = "credit_lakehouse.semantic.main:main"
+credit-serving = "credit_lakehouse.serving.main:main"
 
 [dependency-groups]
 dev = [
     "databricks-connect>=16.1.7",
+    "flask>=3.1.3",
     "pytest>=8.3",
     "ruff>=0.8",
 ]
@@ -36,6 +39,7 @@ packages = ["src/credit_lakehouse", "generator"]
 # same YAML files the repository versions.
 [tool.hatch.build.targets.wheel.force-include]
 "contracts" = "credit_lakehouse/contracts"
+"semantic" = "credit_lakehouse/semantic_yaml"
 
 [tool.ruff]
 line-length = 100
