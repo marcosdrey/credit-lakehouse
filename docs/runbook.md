@@ -137,3 +137,9 @@ O job `credit-lakehouse-daily` manda e-mail de falha para o endereço da variáv
 
 - **Causa:** em prod o `run_as` é o service principal do CI, e um app só pode rodar como quem faz o deploy.
 - **Correção:** nenhuma. O CI valida e publica prod com o próprio service principal. Na máquina, valide só `-t dev`.
+
+## CD falha na reconciliação com milhares de diferenças sem motivo, depois de alguém rodar o job na própria cópia
+
+- **Onde olhar:** log da tarefa `testes_qualidade` (`reconciliacao.nenhuma_diferenca_sem_motivo (5511)`, visto no CD da etapa 5 em 2026-12-26) e os arquivos em `/Volumes/credit_dev/<schema landing>/arquivos`. Se faltam os CSVs de meses que o relógio já fechou, é este caso.
+- **Causa:** as cópias de dev dividiam o mesmo schema do Lakebase, e portanto o mesmo relógio simulado. Quem avança o relógio grava os arquivos mensais só no próprio Volume. A outra cópia lê os contratos dos meses novos, mas não tem o SCR para reconciliar.
+- **Correção:** copiar os CSVs que faltam de um Volume para o outro (com a mesma seed, o conteúdo é o mesmo) e rodar o job da cópia afetada com `recalcular_tudo=true`. Para não repetir, a cópia pessoal usa o schema `credit_core_local`, e só o CD usa o `credit_core` (`databricks.yml`).

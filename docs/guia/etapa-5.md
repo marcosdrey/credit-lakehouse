@@ -211,6 +211,7 @@ Todas estão no [ADR 0011](../adr/0011-camada-semantica-e-consumo.md).
 3. **Formato do benchmark do Genie.** A API espera uma lista de respostas, e o código mandava uma só. O job falhou em dev. Um teste unitário agora passa a definição pelos tipos reais do SDK.
 4. **`CREATE TABLE` recusado no catálogo do Lakebase.** O privilégio não existe nesse tipo de catálogo. Basta `CREATE SCHEMA`: quem cria o schema é dono dele e pode criar a tabela.
 5. **Over 90 zerado.** Os quatro números batiam, mas com inadimplência zero a prova era fraca. O relógio simulado foi avançado até junho de 2024, quando já há atrasos longos.
+6. **Duas cópias, um relógio.** O CD falhou porque a cópia pessoal e a do CI dividiam o mesmo banco de origem. A pessoal avançou o relógio e guardou os arquivos mensais só para si; a do CI ficou sem o SCR para reconciliar. O teste de qualidade barrou a publicação, que é o papel dele. Agora cada cópia tem o próprio schema no Lakebase. **Lição: ambientes isolados precisam isolar também a origem.**
 
 ## Como provar que funciona
 

@@ -7,20 +7,17 @@
 | 2. Silver | concluída | #6, #7 | docs/guia/etapa-2.md |
 | 3. Gold e orquestração | concluída | #8, #9, #10 | docs/guia/etapa-3.md |
 | 4. Otimização e governança | concluída | #11, #12 | docs/guia/etapa-4.md |
-| 5. Semântica e consumo | em andamento (falta validar em dev) | branch `etapa-5/semantica-e-consumo` | — |
+| 5. Semântica e consumo | validada em dev; falta a `v1.0.0` em prod | #13, #14 | docs/guia/etapa-5.md |
 
 ## Onde paramos
-Etapa 5, 2026-12-25: o código está na branch `etapa-5/semantica-e-consumo`, sem PR, porque todo o compute da conta está bloqueado (`DENY_NEW_AND_EXISTING_RESOURCES`; provável cota estourada, ver runbook). Passam os testes unitários sem Spark (165), o ruff e o `bundle validate -t dev`. Nada foi executado no Databricks.
-
-Atualização de 2026-12-26: o compute voltou (causa do bloqueio não confirmada; o workspace não mostra aviso de cota). O Marcos autorizou reativar o endpoint `dev` do Lakebase, e ele está ligado. O plano gratuito não deixa mudar a suspensão automática (`Auto-suspend timeout cannot be modified for this workspace tier`), então ele fica 24 h ligado após cada uso: **desativar de novo ao terminar** (`spec.disabled`). O endpoint de `production` continua desativado e precisa ser ligado antes da `v1.0.0`.
-
-Feito em dev (cópia pessoal): deploy, job até 2024-06-30, app no ar, `tests/acceptance/test_etapa_5.py` 5 de 5 (Gold = metric view = Lakebase = app) e as 5 perguntas ao Genie certas no SQL e no texto (`tools/ask_genie.py`).
+Etapa 5, 2026-12-26: código na `main` (#13), "Pronto quando" provado em dev (`docs/evidencias/etapa-5.md`), dashboard e app conferidos na tela. O primeiro CD da etapa falhou na reconciliação, porque a cópia pessoal avançou o relógio que dividia com o CI (runbook). A cópia do CI foi corrigida e recalculada com sucesso; o #14 separa os dois bancos e repete o CD.
 
 Falta, nesta ordem:
-1. Olhar o dashboard e o app na tela (precisa do login do Marcos no navegador).
-2. `tools/bootstrap.py --ci-sp-application-id b07eadda-b551-4eb9-b294-5d5236512dbf` (permissões novas do CI, ADR 0011), com o ok do Marcos.
-3. PR, CI, merge e CD. Depois: evidência, guia da etapa 5, README e ADR 0011 como aceito.
-4. Apagar a cópia pessoal de dev (já autorizado, ver abaixo), conferir a cota com `get_quota` e só então criar a tag `v1.0.0`.
+1. CD do #14 verde, com `test_etapa_4` e `test_etapa_5` rodando como service principal.
+2. Apagar a cópia pessoal de dev (já autorizado) e conferir a cota com `get_quota`. O `bundle destroy` não apaga o Genie Agent nem a synced table: apagar à parte.
+3. Reativar o endpoint `production` do Lakebase (`spec.disabled`), com o ok do Marcos.
+4. Tag `v1.0.0`, aprovação do Marcos no GitHub, primeira execução do job em prod.
+5. Desativar o endpoint `dev` do Lakebase: na Free Edition ele fica 24 h ligado após cada uso, e o tempo não pode ser mudado. O CI e o CD precisam dele ligado.
 
 ## Pendências do Marcos
 - [x] ~~Dar ao service principal `credit-lakehouse-ci` a permissão ASSIGN na governed tag `pii`~~ (feito em 2026-12-20; o CI passou a marcar as colunas)
@@ -36,7 +33,7 @@ Falta, nesta ordem:
 - [x] ~~Ver se há aviso de cota no workspace~~ (não há, 2026-12-26)
 - [x] ~~Autorizar reativar o endpoint `dev` do Lakebase~~ (autorizado e feito em 2026-12-26)
 - [x] ~~Autorizar as permissões novas do CI (`tools/bootstrap.py`)~~ (autorizado e aplicado em 2026-12-26)
-- [ ] Entrar no Databricks pelo navegador do app, para o Claude conferir o dashboard e o app na tela
+- [x] ~~Conferir o dashboard e o app na tela~~ (feito em 2026-12-26)
 - [ ] Renovar o segredo OAuth do CI antes de vencer (gerado em 2026-12-20, validade de 730 dias)
 
 ## Não confirmado

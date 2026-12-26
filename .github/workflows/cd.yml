@@ -26,6 +26,9 @@ jobs:
       ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
       # App names are unique in the workspace; the default is for a person's own deploy.
       BUNDLE_VAR_app_name: credit-consulta-dev
+      # The shared dev core. A person's copy uses its own schema, so nobody else moves
+      # this clock (docs/runbook.md, "reconciliação").
+      BUNDLE_VAR_lakebase_schema: credit_core
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
