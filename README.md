@@ -16,18 +16,34 @@ served in a dashboard and an app.
 ```mermaid
 flowchart LR
     G[Generator<br/>Python, fixed seed] --> L[(Lakebase<br/>credit core)]
-    G --> V[UC Volume<br/>monthly files]
-    L --> B[Bronze]
-    V --> B
-    B --> S[Silver<br/>Lakeflow pipeline]
-    S --> GD[Gold<br/>Kimball star + data products]
-    GD --> C[Metric views · AI/BI dashboard · App]
+    G --> V[UC volume<br/>monthly files]
+    L -->|watermark + MERGE| B[Bronze]
+    V -->|Auto Loader| B
+    B --> S[Silver<br/>Lakeflow pipeline<br/>quarantine, SCD 2]
+    S --> GD[Gold<br/>Kimball star + data products<br/>reconciliation]
+    GD --> Q{Quality tests<br/>from contracts}
+    Q --> MV[[Metric view]]
+    MV --> D[AI/BI dashboard]
+    MV --> GE[Genie Agent]
+    Q --> ST[(Synced table<br/>Lakebase)]
+    ST --> A[Lookup app<br/>Databricks Apps]
 ```
+
+One Lakeflow Job runs everything. Unity Catalog (grants, masks, row filter, tags) and
+GitHub Actions + Declarative Automation Bundles cut across all layers.
 
 ## Status
 
-See [`docs/status.md`](docs/status.md). Stage-by-stage study guides (in Portuguese) live in
-[`docs/guia/`](docs/guia/); architecture decisions in [`docs/adr/`](docs/adr/).
+See [`docs/status.md`](docs/status.md); architecture decisions are in [`docs/adr/`](docs/adr/).
+
+| Stage | What it delivers | Study guide (Portuguese) |
+|---|---|---|
+| 0 | Repository, bundle, CI/CD, Lakebase core and generator | [etapa-0](docs/guia/etapa-0.md) |
+| 1 | Incremental ingestion and Auto Loader | [etapa-1](docs/guia/etapa-1.md) |
+| 2 | Silver pipeline, quarantine, SCD type 2 | [etapa-2](docs/guia/etapa-2.md) |
+| 3 | Gold star schema, data products, reconciliation, single job | [etapa-3](docs/guia/etapa-3.md) |
+| 4 | Performance and governance | [etapa-4](docs/guia/etapa-4.md) |
+| 5 | Semantic layer, dashboard, Genie Agent and app | [etapa-5](docs/guia/etapa-5.md) |
 
 ## Stage 0 — Foundation
 
@@ -131,6 +147,23 @@ See [`docs/status.md`](docs/status.md). Stage-by-stage study guides (in Portugue
   read; a member of `engenharia` sees CPF in clear, the CI service principal (run by CD) sees it
   masked; the row filter returns only the mapped branches.
 
+## Stage 5 — Semantics and consumption
+
+- **One definition per measure** (`docs/adr/0011`): the metric view `carteira_credito`
+  (`semantic/carteira_credito.yml`) holds balance, over 90, contracts and the didactic provision.
+  Balances are **semi-additive**: a query without a month returns the last one, never the sum.
+- **AI/BI dashboard as code** (`resources/carteira.dashboard.yml`), whose only dataset is the
+  metric view, with month, product and segment filters.
+- **Genie Agent** in Portuguese (`semantic/genie.yml`). `tools/ask_genie.py` checks the rows and
+  the text of its answers: the first version wrote 0.89% as "88.7%" on top of a correct query.
+- **Reverse ETL**: `gold.cliente_resumo`, with the tax id stored already masked, is copied to
+  Lakebase by a synced table. The Flask **app** (`app/`) reads only that table, with its own
+  identity, a short-lived token and a read-only session.
+- `semantica` and `sincronizar_app` run after the quality tests, so a broken Gold never reaches
+  a consumer.
+- `tests/acceptance/test_etapa_5.py` compares the same five numbers in Gold, metric view, Lakebase
+  and the running app.
+
 ## Running it
 
 Prerequisites: `uv`, the Databricks CLI (>= 1.30), a Databricks Free Edition workspace and a CLI profile.
@@ -150,7 +183,8 @@ DATABRICKS_CONFIG_PROFILE=<profile> uv run python tools/bootstrap.py --ci-sp-app
 
 # 2. Everything else, per environment
 databricks bundle deploy -t dev
-databricks bundle run -t dev diario
+databricks bundle run -t dev diario --params days=182   # enough simulated days for over 90
+databricks bundle run -t dev consulta                   # starts the app (it stops after 24 h)
 ```
 
 Production is deployed only by the release workflow (tag `v*` + manual approval).
