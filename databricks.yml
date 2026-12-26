@@ -56,7 +56,9 @@ variables:
       deploying to dev gets the default; the CD passes credit-consulta-dev
     default: credit-consulta-local
   schedule_pause_status:
-    description: PAUSED or UNPAUSED. Dev keeps the daily schedule paused to save quota
+    description: >-
+      PAUSED or UNPAUSED. Paused everywhere to save the Free Edition quota (Lakebase stays on
+      for 24 h after each use). Run on demand, or set UNPAUSED in prod on a paid workspace
     default: PAUSED
 
 targets:
@@ -84,6 +86,5 @@ targets:
     variables:
       catalog: credit_prod
       app_name: credit-consulta
-      schedule_pause_status: UNPAUSED
       lakebase_branch: production
       lakebase_catalog: credit_core_prod
