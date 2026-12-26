@@ -17,13 +17,11 @@ cents before adding, so against it the tolerance is half a cent per group.
 
 from __future__ import annotations
 
-import json
 import time
-import urllib.error
-import urllib.request
 from decimal import Decimal
 
 import pytest
+import requests
 
 from tests.acceptance.conftest import CATALOG, DATABASE, ENDPOINT, bundle_resources, run_sql
 
@@ -115,16 +113,15 @@ def test_synced_table_equals_gold(deployed, expected):
 
 def app_json(w, url: str) -> dict:
     """GET with the caller's own token; retries while Lakebase wakes up."""
-    request = urllib.request.Request(url, headers=w.config.authenticate())
     for attempt in range(4):
-        try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                return json.load(response)
-        except urllib.error.HTTPError as error:
-            if error.code != 503 or attempt == 3:
-                raise
-            time.sleep(10)
-    raise AssertionError("unreachable")
+        response = requests.get(
+            url, headers=w.config.authenticate(), timeout=60, allow_redirects=False
+        )
+        if response.status_code != 503 or attempt == 3:
+            break
+        time.sleep(10)
+    assert response.status_code == 200, (url, response.status_code, response.text[:300])
+    return response.json()
 
 
 def test_app_answers_with_the_same_numbers(deployed, expected):

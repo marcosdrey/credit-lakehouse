@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import yaml
+from databricks.sdk.service.genieagents import GenieAgentDefinition
 
 from credit_lakehouse.semantic import definitions as S  # noqa: N812
 
@@ -64,6 +65,12 @@ def test_genie_definition_is_stable_sorted_and_only_uses_the_metric_view():
         q["question"] for q in d["benchmarks"]["questions"]
     }
     assert "{gold}" not in json.dumps(d)
+
+
+def test_the_sdk_reads_back_the_whole_genie_definition():
+    # the job builds the SDK object from this dict: a wrong shape only failed there
+    d = S.genie_definition(S.genie_source("c", "g"))
+    assert GenieAgentDefinition.from_dict(d).as_dict() == d
 
 
 def test_genie_sql_only_uses_measures_that_exist():

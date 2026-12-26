@@ -88,10 +88,13 @@ def genie_definition(source: dict) -> dict:
                     {
                         "id": stable_id("benchmark", q["pergunta"]),
                         "question": q["pergunta"],
-                        "answer": {
-                            "content": q["sql"].strip(),
-                            "format": "GENIE_AGENT_BENCHMARK_ANSWER_FORMAT_SQL",
-                        },
+                        # a list, although the API accepts at most one answer
+                        "answer": [
+                            {
+                                "content": q["sql"].strip(),
+                                "format": "GENIE_AGENT_BENCHMARK_ANSWER_FORMAT_SQL",
+                            }
+                        ],
                     }
                     for q in questions
                 ],
