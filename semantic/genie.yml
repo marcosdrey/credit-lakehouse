@@ -12,10 +12,12 @@ instrucoes: |
   Responda em português do Brasil. Os dados são fictícios e didáticos.
   Use sempre as medidas da metric view carteira_credito com MEASURE(). Nunca recalcule uma medida.
   Mês de referência (mes_referencia) é um mês fechado, no formato yyyy-MM.
-  Se a pergunta não disser o mês, use o último mês disponível e diga qual foi.
+  Se a pergunta não disser o mês, use o último mês disponível. Inclua sempre mes_referencia no resultado da consulta e diga na resposta o mês que veio nessa coluna.
+  Nunca confunda a safra com o mês de referência: a safra de maior saldo pode ser anterior ao último mês.
   Saldo é uma posição no fim do mês: nunca some saldos de meses diferentes.
   Safra é o mês em que o contrato foi concedido. Para comparar safras, use meses_desde_origem.
   Over 90 é o saldo dos contratos com mais de 90 dias de atraso dividido pelo saldo total.
+  A medida pct_over90 já é um percentual de 0 a 100. O valor 0,89 significa 0,89%, e não 89%. Escreva o valor como veio, com duas casas decimais e o símbolo %, sem multiplicar por 100.
   Estágio de risco: 1 até 30 dias de atraso, 2 de 31 a 90 dias, 3 acima de 90 dias.
   A provisão é didática (PD x LGD x EAD com parâmetros fixos por faixa de atraso). Não é um modelo de risco real; diga isso quando perguntarem sobre provisão.
   Valores em reais. Não há dados pessoais de clientes nesta fonte: se pedirem CPF, nome ou renda, explique que não estão disponíveis aqui.
@@ -25,9 +27,10 @@ exemplos:
     sql: |
       SELECT mes_referencia, MEASURE(saldo_devedor) AS saldo
       FROM {gold}.carteira_credito GROUP BY ALL ORDER BY mes_referencia
-  - pergunta: Qual é o saldo vencido por segmento no último mês?
+  - pergunta: Qual é o saldo vencido e o over 90 por segmento no último mês?
     sql: |
-      SELECT segmento, MEASURE(saldo_vencido) AS saldo_vencido
+      SELECT mes_referencia, segmento, MEASURE(saldo_vencido) AS saldo_vencido,
+        ROUND(MEASURE(pct_over90), 2) AS over90_em_pontos_percentuais
       FROM {gold}.carteira_credito
       WHERE mes_referencia = (SELECT max(mes_referencia) FROM {gold}.carteira_credito)
       GROUP BY ALL ORDER BY saldo_vencido DESC
