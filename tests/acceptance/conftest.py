@@ -89,6 +89,9 @@ class Disposable:
                     "silver_schema": self.silver_schema,
                     "gold_schema": self.silver_schema,
                     "governance_schema": self.silver_schema,
+                    # no app reads the sandbox; its agent has a name of its own
+                    "app_name": "nenhum",
+                    "genie_name": f"Sandbox {self.name}",
                 }
                 if self.silver_schema
                 else {}

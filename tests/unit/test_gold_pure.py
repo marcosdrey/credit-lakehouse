@@ -113,14 +113,15 @@ def test_monthly_keys_exist_in_their_tables():
 
 def test_each_product_and_the_reconciliation_have_a_contract_matching_the_schema():
     contracts = {c.produto: c for c in load_contracts()}
-    specs = {s.name: s for s in (*G.PRODUCTS, G.RECONCILIACAO)}
+    specs = {s.name: s for s in (*G.PRODUCTS, G.RECONCILIACAO, G.CLIENTE_RESUMO)}
+    keys = {**G.MONTHLY_KEYS, "cliente_resumo": ("cliente_id",)}
     assert set(contracts) == set(specs)
     for name, spec in specs.items():
         contract = contracts[name]
         assert [(c.nome, c.tipo) for c in contract.colunas] == [
             (c.name, c.type) for c in spec.columns
         ], name
-        assert contract.chave == G.MONTHLY_KEYS[name]
+        assert contract.chave == keys[name]
         assert contract.dono and contract.frequencia and contract.regras
 
 

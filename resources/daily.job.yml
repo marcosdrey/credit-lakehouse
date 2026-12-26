@@ -1,8 +1,9 @@
 # The single daily Lakeflow Job:
 #   ddl -> simular -> (extrair_lakebase, ingerir_arquivos) -> governanca -> pipeline
-#       -> (gold_incremental -> testes_qualidade, etiquetar_pii)
+#       -> (gold_incremental -> testes_qualidade -> (semantica, sincronizar_app),
+#           etiquetar_pii)
 # Every task is idempotent, so retrying or repairing a run never duplicates data
-# (proved by tests/acceptance/test_etapa_3.py). Stage 5 appends the synced table.
+# (proved by tests/acceptance/test_etapa_3.py).
 # The schedule is paused in dev (variable schedule_pause_status, and development mode
 # pauses schedules anyway) and active only in prod.
 # Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/job-task-types
@@ -54,6 +55,11 @@ resources:
         # gold_incremental: fail on purpose after a step (repair test); "nenhum" = never
         - name: falhar_apos
           default: nenhum
+        # sincronizar_app: the app that may read the synced table; "nenhum" = no grant
+        - name: app_name
+          default: ${resources.apps.consulta.name}
+        - name: genie_name
+          default: Carteira de crédito (${resources.schemas.gold.name})
       tasks:
         - task_key: ddl
           environment_key: default
@@ -245,6 +251,53 @@ resources:
               - "{{job.parameters.silver_schema}}"
               - --gold-schema
               - "{{job.parameters.gold_schema}}"
+
+        # Metric view and Genie Agent (semantic/*.yml). Only after the quality tests: a
+        # broken Gold does not reach the consumers (ADR 0011).
+        - task_key: semantica
+          depends_on:
+            - task_key: testes_qualidade
+          environment_key: default
+          timeout_seconds: 900
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-semantic
+            parameters:
+              - --catalog
+              - ${var.catalog}
+              - --gold-schema
+              - "{{job.parameters.gold_schema}}"
+              - --warehouse-id
+              - ${var.warehouse_id}
+              - --genie-name
+              - "{{job.parameters.genie_name}}"
+
+        # gold.cliente_resumo -> Lakebase synced table, and SELECT on it for the app.
+        - task_key: sincronizar_app
+          depends_on:
+            - task_key: testes_qualidade
+          environment_key: default
+          timeout_seconds: 1800
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          python_wheel_task:
+            package_name: credit_lakehouse
+            entry_point: credit-serving
+            parameters:
+              - --catalog
+              - ${var.catalog}
+              - --gold-schema
+              - "{{job.parameters.gold_schema}}"
+              - --lakebase-catalog
+              - ${var.lakebase_catalog}
+              - --endpoint
+              - projects/${var.lakebase_project}/branches/${var.lakebase_branch}/endpoints/${var.lakebase_endpoint_id}
+              - --database
+              - ${var.lakebase_database}
+              - --app-name
+              - "{{job.parameters.app_name}}"
 
       environments:
         - environment_key: default

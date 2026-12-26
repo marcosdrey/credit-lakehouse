@@ -271,3 +271,50 @@ def test_first_version_is_valid_from_the_registration_date(spark):
     fact = spark.createDataFrame([(154, JAN)], "cliente_id INT, data_referencia DATE")
     linked = T.with_customer_version(fact, T.customer_versions(historico), "data_referencia")
     assert linked.first()["sk_cliente"] == first["sk_cliente"]
+
+
+def test_customer_summary_keeps_every_customer_and_masks_the_document(spark):
+    dim = spark.createDataFrame(
+        [
+            (10, 1, "Ana", "PF", "12345678901", "Varejo", "0001", False),
+            (11, 1, "Ana", "PF", "12345678901", "Prime", "0002", True),
+            (12, 2, "Empresa", "PJ", "12345678000199", "Empresas", "0003", True),
+            (13, 3, "Leo", "PF", "*********77", "Varejo", "0001", True),  # masked by UC
+            (-1, None, None, None, None, None, None, True),
+        ],
+        "sk_cliente BIGINT, cliente_id INT, nome STRING, tipo_pessoa STRING, cpf_cnpj STRING, "
+        "segmento STRING, agencia STRING, versao_atual BOOLEAN",
+    )
+    fact = spark.createDataFrame(
+        [
+            (1, "2024-02", D("100.00"), D("100.00"), 95, "90+", 3),
+            (1, "2024-02", D("50.01"), D("0.00"), 0, "EM_DIA", 1),
+            (1, "2024-01", D("999.00"), D("0.00"), 0, "EM_DIA", 1),  # older month: ignored
+            (9, "2024-02", D("10.00"), D("0.00"), 0, "EM_DIA", 1),  # not in the dimension
+        ],
+        "cliente_id INT, mes_referencia STRING, saldo_devedor DECIMAL(18,2), "
+        "saldo_vencido DECIMAL(18,2), dias_atraso INT, faixa_atraso STRING, estagio_risco INT",
+    )
+    params = spark.createDataFrame(
+        [("90+", D("1.0000"), D("0.6000")), ("EM_DIA", D("0.0200"), D("0.4500"))],
+        "faixa_atraso STRING, pd DECIMAL(6,4), lgd DECIMAL(6,4)",
+    )
+    rows = {r["cliente_id"]: r for r in T.customer_summary(dim, fact, params, "2024-02").collect()}
+    assert set(rows) == {1, 2, 3, 9}
+    ana = rows[1]
+    assert (ana["segmento"], ana["agencia"]) == ("Prime", "0002")
+    assert (ana["qtd_contratos"], ana["qtd_contratos_over90"]) == (2, 1)
+    assert (ana["saldo_devedor"], ana["saldo_over90"]) == (D("150.01"), D("100.00"))
+    # 100 * 1 * 0.6 + 50.01 * 0.02 * 0.45 = 60.45009, not rounded
+    assert ana["perda_esperada"] == D("60.45009")
+    assert (ana["dias_atraso"], ana["estagio_risco"]) == (95, 3)
+    assert rows[2]["saldo_devedor"] == 0 and rows[2]["estagio_risco"] is None
+    assert rows[9]["saldo_devedor"] == D("10.00") and rows[9]["nome"] is None
+    assert [rows[i]["cpf_cnpj_mascarado"] for i in (1, 2, 3)] == [
+        "*********01",
+        "************99",
+        "*********77",
+    ]
+    before_first_close = T.customer_summary(dim, fact, params, None).collect()
+    assert len(before_first_close) == 3
+    assert all(r["mes_referencia"] is None for r in before_first_close)

@@ -9,7 +9,8 @@ One run:
 4. for those months only: ``fct_carteira_mensal``, the three products and the
    reconciliation, each with one MERGE that updates changed rows, inserts new ones and
    deletes rows of those months that no longer exist (``WHEN NOT MATCHED BY SOURCE``);
-5. only then move the watermark.
+5. ``cliente_resumo``: the position of every customer at the last closed month;
+6. only then move the watermark.
 
 A failed run that is retried or repaired recomputes the same months (the watermark did
 not move) and the MERGE makes the repetition harmless: nothing is duplicated.
@@ -250,6 +251,16 @@ class GoldWriter:
         top = pagamentos.agg(F.max("_ingestao_em").alias("w")).first()
         return sorted(months), (top["w"] if top else None)
 
+    def customer_summary(self, month: str | None) -> int:
+        """Rebuilt on every run: segment and branch change without any month closing."""
+        df = T.customer_summary(
+            self.gold("dim_cliente"),
+            self.gold("fct_carteira_mensal"),
+            self.gold("parametros_risco"),
+            month,
+        )
+        return self.merge(df, G.CLIENTE_RESUMO, ("cliente_id",), "true")
+
     def save_watermark(self, mark: datetime | None, last_month: str | None) -> None:
         df = self.spark.createDataFrame(
             [(WATERMARK_KEY, mark, last_month, datetime.now())],
@@ -305,6 +316,7 @@ def run(
     result.meses_novos, result.meses_reprocessados = new, redo
     months = sorted(set(new) | set(redo))
     if not months:
+        result.linhas["cliente_resumo"] = w.customer_summary(closed[-1] if closed else None)
         w.save_watermark(new_mark, closed[-1] if closed else last_processed)
         return result
 
@@ -347,6 +359,8 @@ def run(
     }
     for spec, df in products.items():
         result.linhas[spec.name] = w.merge(df, spec, keys[spec.name], cond)
+
+    result.linhas["cliente_resumo"] = w.customer_summary(closed[-1])
 
     w.save_watermark(new_mark, closed[-1])
     return result

@@ -7,21 +7,36 @@
 | 2. Silver | concluída | #6, #7 | docs/guia/etapa-2.md |
 | 3. Gold e orquestração | concluída | #8, #9, #10 | docs/guia/etapa-3.md |
 | 4. Otimização e governança | concluída | #11, #12 | docs/guia/etapa-4.md |
-| 5. Semântica e consumo | não iniciada | — | — |
+| 5. Semântica e consumo | em andamento (falta validar em dev) | branch `etapa-5/semantica-e-consumo` | — |
 
 ## Onde paramos
-Etapa 4 concluída em 2026-12-21. O CD de dev (run 50696913650, tentativa 3) passou depois que a cota de tabelas voltou a 446/500: job de ponta a ponta verde e aceite como service principal com 5 testes passando e 1 pulado (máscara fora do grupo, filtro de linha, tags). Próximo: etapa 5 (semântica e consumo). Atenção à cota: a etapa 5 cria metric views e uma synced table; meça com `get_quota` antes (runbook).
+Etapa 5, 2026-12-25: o código está na branch `etapa-5/semantica-e-consumo`, sem PR, porque todo o compute da conta está bloqueado (`DENY_NEW_AND_EXISTING_RESOURCES`; provável cota estourada, ver runbook). Passam os testes unitários sem Spark (165), o ruff e o `bundle validate -t dev`. Nada foi executado no Databricks.
+
+Atualização de 2026-12-26: o compute voltou (causa do bloqueio não confirmada; o workspace não mostra aviso de cota). O Marcos autorizou reativar o endpoint `dev` do Lakebase, e ele está ligado. O plano gratuito não deixa mudar a suspensão automática (`Auto-suspend timeout cannot be modified for this workspace tier`), então ele fica 24 h ligado após cada uso: **desativar de novo ao terminar** (`spec.disabled`). O endpoint de `production` continua desativado e precisa ser ligado antes da `v1.0.0`.
+
+Feito em dev (cópia pessoal): deploy, job até 2024-06-30, app no ar, `tests/acceptance/test_etapa_5.py` 5 de 5 (Gold = metric view = Lakebase = app) e as 5 perguntas ao Genie certas no SQL e no texto (`tools/ask_genie.py`).
+
+Falta, nesta ordem:
+1. Olhar o dashboard e o app na tela (precisa do login do Marcos no navegador).
+2. `tools/bootstrap.py --ci-sp-application-id b07eadda-b551-4eb9-b294-5d5236512dbf` (permissões novas do CI, ADR 0011), com o ok do Marcos.
+3. PR, CI, merge e CD. Depois: evidência, guia da etapa 5, README e ADR 0011 como aceito.
+4. Apagar a cópia pessoal de dev (já autorizado, ver abaixo), conferir a cota com `get_quota` e só então criar a tag `v1.0.0`.
 
 ## Pendências do Marcos
 - [x] ~~Dar ao service principal `credit-lakehouse-ci` a permissão ASSIGN na governed tag `pii`~~ (feito em 2026-12-20; o CI passou a marcar as colunas)
 - [x] ~~Liberar vagas na cota de 500 tabelas~~ (autorizado e apagado o sandbox local em 2026-12-20; `get_quota` confirmou 446/500 em 2026-12-21). Os 7 `tmp_accept_*` do catálogo espelho `credit_core_dev` (42 vagas) não podem ser apagados: o catálogo é somente leitura. Se a cota apertar de novo, só apagar projetos antigos da conta resolve
-- [ ] Gravar o e-mail dos alertas de falha do job como variável do GitHub (fica fora do repositório público): `gh variable set ALERT_EMAIL --body "seu-email@exemplo.com"`. Sem ela, o CD de dev não manda e-mail, e o release para prod falha de propósito
+- [x] ~~Gravar o e-mail dos alertas como variável do GitHub (`ALERT_EMAIL`)~~ (gravado em 2026-12-20; conferido em 2026-12-25)
+- [x] Apagar a cópia pessoal de dev: **autorizado pelo Marcos em 2026-12-25, ainda não apagada**. Fazer depois de validar a etapa 5 nela e antes da `v1.0.0` (`databricks bundle destroy -t dev`, schemas `dev_marcos_andrey_2838_*`, 60 tabelas). Prod precisa de cerca de 63 tabelas, e só há 53 vagas (447/500 em 2026-12-25). A cópia do CI (`dev_credit_lakehouse_ci_*`) continua
 - [x] ~~Liberar vagas na cota de 500 tabelas do metastore~~ (autorizado e apagados os 7 schemas `tmp_accept_*`; a contagem caiu de 504 para 337). Atenção: as etapas 4 e 5 e o deploy de prod vão criar mais tabelas; se a cota apertar de novo, apagar projetos antigos da conta
 - [x] Atualizar a CLI do Databricks para 1.x (`winget upgrade Databricks.DatabricksCLI`)
 - [x] Login com o perfil do projeto (`databricks auth login --profile credit-lakehouse`)
 - [x] Gerar o segredo OAuth do service principal `credit-lakehouse-ci` e gravar `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET` com `gh secret set`
 - [x] ~~Autorizar apagar o schema `credit_core` da branch `dev` do Lakebase~~ (autorizado e apagado; o CD recria do zero com a seed)
 - [x] ~~Liberar vagas de Volume no metastore~~ (liberadas 7; o CD em dev criou os 2 Volumes). Atenção: o deploy de prod vai precisar de mais 2
+- [x] ~~Ver se há aviso de cota no workspace~~ (não há, 2026-12-26)
+- [x] ~~Autorizar reativar o endpoint `dev` do Lakebase~~ (autorizado e feito em 2026-12-26)
+- [x] ~~Autorizar as permissões novas do CI (`tools/bootstrap.py`)~~ (autorizado e aplicado em 2026-12-26)
+- [ ] Entrar no Databricks pelo navegador do app, para o Claude conferir o dashboard e o app na tela
 - [ ] Renovar o segredo OAuth do CI antes de vencer (gerado em 2026-12-20, validade de 730 dias)
 
 ## Não confirmado
@@ -29,7 +44,7 @@ Etapa 4 concluída em 2026-12-21. O CD de dev (run 50696913650, tentativa 3) pas
 - Deploy em prod da etapa 3: prod nunca recebeu deploy, então a troca de tipo da `dim_cliente` não o afeta. Mas qualquer mudança futura de tipo de tabela de pipeline exige apagar a tabela antiga antes (runbook)
 - Se um analista precisa de `EXECUTE` nas funções de máscara e filtro para consultar a `dim_cliente`: a doc diz que o filtro roda com os direitos de quem o definiu, mas o projeto não tem um usuário analista para testar
 - Por quanto tempo um Volume apagado continua na contagem do limite de 50: não está na doc; observado que não cai na hora
-- Databricks Apps lendo o Lakebase: o schema do bundle aceita `postgres` como recurso de app; testar na etapa 5
+- Metric view com `semiadditive`, desenho do dashboard e app lendo o Lakebase: escritos, mas ainda não executados (ADR 0011)
 - Scopes do segredo OAuth: deploy, `bundle run`, pipeline (CD da etapa 2) e Databricks Connect serverless (testes unitários no CI) já exercitados; `sql`, `dashboards` e `apps` só serão exercitados nas próximas etapas
 - Change Data Feed automático (Runtime 19+, row tracking): não testado; a Bronze usa o modo legado pela propriedade `delta.enableChangeDataFeed` (ADR 0007)
 - Framework de teste de pipeline da doc (Beta, `pyspark.pipelines.testing`): não usado; o pipeline é testado por uma cópia descartável (`tests/pipeline_copy.py`)

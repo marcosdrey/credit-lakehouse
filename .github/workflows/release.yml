@@ -36,3 +36,5 @@ jobs:
           export BUNDLE_VAR_alert_email="$ALERT_EMAIL"
           databricks bundle validate -t prod
           databricks bundle deploy -t prod
+          # Until the first daily job run, the app answers that the database is not ready.
+          databricks bundle run -t prod consulta

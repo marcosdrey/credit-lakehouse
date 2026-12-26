@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta de carteira</title>
+<style>
+  :root { color-scheme: light dark; --linha: light-dark(#d5d9de, #3a4048); --fraco: light-dark(#5b6570, #a3adb8); }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem; }
+  h1 { font-size: 1.5rem; margin: 0; } h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+  .fraco { color: var(--fraco); margin: .25rem 0; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; margin: 0; }
+  dl div { border-top: 1px solid var(--linha); padding-top: .5rem; }
+  dt { color: var(--fraco); font-size: .875rem; } dd { margin: 0; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+  label { display: grid; } input, button { font: inherit; padding: .5rem .75rem; }
+</style>
+</head>
+<body>
+<h1>Consulta de carteira</h1>
+<p class="fraco">Dados fictícios. A provisão é didática, não um modelo de risco real.</p>
+
+{% if indicadores %}
+<h2>Carteira{% if indicadores.mes_referencia %} em {{ indicadores.mes_referencia }}{% endif %}</h2>
+{% if indicadores.mes_referencia %}
+<dl>
+  <div><dt>Saldo devedor</dt><dd>{{ indicadores.saldo_devedor | reais }}</dd></div>
+  <div><dt>Over 90</dt><dd>{{ indicadores.pct_over90 | percentual }}</dd></div>
+  <div><dt>Provisão estimada</dt><dd>{{ indicadores.provisao_estimada | reais }}</dd></div>
+  <div><dt>Contratos com saldo</dt><dd>{{ indicadores.qtd_contratos }}</dd></div>
+</dl>
+{% else %}<p>Nenhum mês fechado ainda.</p>{% endif %}
+{% endif %}
+
+<h2>Buscar cliente</h2>
+<form method="get" action="/">
+  <label>ID do cliente <input name="cliente_id" inputmode="numeric" value="{{ busca }}" required></label>
+  <button>Buscar</button>
+</form>
+{% if aviso %}<p role="alert">{{ aviso }}</p>{% endif %}
+
+{% if cliente %}
+<h2>{{ cliente.nome or "Cliente sem cadastro" }}</h2>
+<dl>
+  <div><dt>CPF/CNPJ</dt><dd>{{ cliente.cpf_cnpj_mascarado or "–" }}</dd></div>
+  <div><dt>Segmento</dt><dd>{{ cliente.segmento or "–" }}</dd></div>
+  <div><dt>Agência</dt><dd>{{ cliente.agencia or "–" }}</dd></div>
+  <div><dt>Contratos com saldo</dt><dd>{{ cliente.qtd_contratos }}</dd></div>
+  <div><dt>Saldo devedor</dt><dd>{{ cliente.saldo_devedor | reais }}</dd></div>
+  <div><dt>Saldo vencido</dt><dd>{{ cliente.saldo_vencido | reais }}</dd></div>
+  <div><dt>Pior atraso</dt><dd>{{ cliente.dias_atraso }} dias</dd></div>
+  <div><dt>Estágio de risco</dt><dd>{{ cliente.estagio_risco or "–" }}</dd></div>
+  <div><dt>Provisão estimada</dt><dd>{{ cliente.perda_esperada | reais }}</dd></div>
+</dl>
+{% endif %}
+</body>
+</html>

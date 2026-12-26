@@ -1,0 +1,99 @@
+# Metric view carteira_credito: the single definition of every portfolio measure.
+# The dashboard, the Genie Agent and the acceptance test read these measures; nobody
+# rewrites the formulas. Published by the `semantica` job task
+# (src/credit_lakehouse/semantic), which replaces {gold} by `catalog.schema`.
+# Docs: https://docs.databricks.com/aws/en/uc-semantics/metric-views/yaml-reference
+version: 1.1
+comment: >-
+  Carteira de crédito por mês fechado, safra, produto e segmento: saldo, atraso,
+  inadimplência acima de 90 dias e provisão didática. Dados fictícios.
+source: "{gold}.fct_carteira_mensal"
+joins:
+  - name: produto_dim
+    source: "{gold}.dim_produto"
+    "on": source.sk_produto = produto_dim.sk_produto
+  - name: safra_dim
+    source: "{gold}.dim_safra"
+    "on": source.sk_safra = safra_dim.sk_safra
+  - name: risco
+    source: "{gold}.parametros_risco"
+    "on": source.faixa_atraso = risco.faixa_atraso
+fields:
+  - name: data_referencia
+    expr: source.data_referencia
+    comment: Último dia do mês de referência. As medidas de posição usam esta data
+    display_name: Data de referência
+  - name: mes_referencia
+    expr: source.mes_referencia
+    comment: Mês de referência fechado, no formato yyyy-MM
+    display_name: Mês de referência
+    synonyms: [mês, competência]
+  - name: safra
+    expr: safra_dim.safra
+    comment: Mês de concessão do contrato, no formato yyyy-MM
+    display_name: Safra
+    synonyms: [mês de concessão, vintage]
+  - name: meses_desde_origem
+    expr: source.meses_desde_origem
+    comment: Meses entre a safra e o mês de referência. É o eixo da curva de safra
+    display_name: Meses desde a origem
+    synonyms: [MOB, idade do contrato]
+  - name: produto
+    expr: produto_dim.nome_produto
+    comment: "Crédito pessoal, Consignado, Financiamento de veículo ou Capital de giro"
+    display_name: Produto
+    synonyms: [modalidade]
+  - name: segmento
+    expr: source.segmento
+    comment: Segmento do cliente no fim do mês (Varejo, Prime ou Empresas)
+    display_name: Segmento
+  - name: faixa_atraso
+    expr: source.faixa_atraso
+    comment: "EM_DIA, 1-30, 31-60, 61-90 ou 90+ dias de atraso"
+    display_name: Faixa de atraso
+  - name: estagio_risco
+    expr: source.estagio_risco
+    comment: "Estágio didático: 1 até 30 dias, 2 de 31 a 90, 3 acima de 90"
+    display_name: Estágio de risco
+    synonyms: [estágio, stage]
+measures:
+  # A balance is a snapshot: adding January to February counts the same debt twice.
+  # `semiadditive: last` keeps the last month when the query does not group by month.
+  - name: saldo_devedor
+    expr: SUM(source.saldo_devedor)
+    comment: Saldo devedor em R$. Sem mês na consulta, vale o último mês
+    display_name: Saldo devedor
+    synonyms: [carteira, saldo da carteira, saldo total]
+    window:
+      - {order: data_referencia, range: current, semiadditive: last}
+  - name: saldo_vencido
+    expr: SUM(source.saldo_vencido)
+    comment: Parte do saldo cujo vencimento já passou, em R$
+    display_name: Saldo vencido
+    window:
+      - {order: data_referencia, range: current, semiadditive: last}
+  - name: saldo_over90
+    expr: SUM(CASE WHEN source.dias_atraso > 90 THEN source.saldo_devedor ELSE 0 END)
+    comment: Saldo dos contratos com mais de 90 dias de atraso, em R$
+    display_name: Saldo over 90
+    window:
+      - {order: data_referencia, range: current, semiadditive: last}
+  - name: qtd_contratos
+    expr: COUNT(source.contrato_id)
+    comment: Contratos com saldo no fim do mês
+    display_name: Quantidade de contratos
+    synonyms: [número de contratos]
+    window:
+      - {order: data_referencia, range: current, semiadditive: last}
+  - name: provisao_estimada
+    expr: SUM(source.saldo_devedor * risco.pd * risco.lgd)
+    comment: "Provisão didática em R$: PD x LGD x EAD com parâmetros fixos por faixa"
+    display_name: Provisão estimada
+    synonyms: [provisão, perda esperada, PDD]
+    window:
+      - {order: data_referencia, range: current, semiadditive: last}
+  - name: pct_over90
+    expr: 100 * MEASURE(saldo_over90) / NULLIF(MEASURE(saldo_devedor), 0)
+    comment: Percentual do saldo com mais de 90 dias de atraso, de 0 a 100
+    display_name: "Over 90 (%)"
+    synonyms: [inadimplência, over 90, taxa de inadimplência]

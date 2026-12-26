@@ -50,7 +50,7 @@ def result(sandbox_env):
 
 TASKS = {
     "ddl", "simular", "extrair_lakebase", "ingerir_arquivos", "governanca", "pipeline",
-    "gold_incremental", "testes_qualidade", "etiquetar_pii",
+    "gold_incremental", "testes_qualidade", "etiquetar_pii", "semantica", "sincronizar_app",
 }  # fmt: skip
 
 
