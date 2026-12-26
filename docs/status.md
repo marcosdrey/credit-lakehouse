@@ -12,17 +12,15 @@
 ## Onde paramos
 Etapa 5, 2026-12-25: o código está na branch `etapa-5/semantica-e-consumo`, sem PR, porque todo o compute da conta está bloqueado (`DENY_NEW_AND_EXISTING_RESOURCES`; provável cota estourada, ver runbook). Passam os testes unitários sem Spark (165), o ruff e o `bundle validate -t dev`. Nada foi executado no Databricks.
 
-Atualização de 2026-12-26: o serverless e o SQL warehouse **voltaram** no mesmo dia. A causa do bloqueio não foi confirmada (o workspace não mostra aviso de cota). Passaram os 15 testes de Spark que faltavam. A metric view compila no Unity Catalog, mas os números ainda não foram comparados: a `fct_carteira_mensal` está vazia nas duas cópias de dev, porque nenhum mês fechou no relógio simulado. O job precisa avançar dias suficientes para fechar meses.
+Atualização de 2026-12-26: o compute voltou (causa do bloqueio não confirmada; o workspace não mostra aviso de cota). O Marcos autorizou reativar o endpoint `dev` do Lakebase, e ele está ligado. O plano gratuito não deixa mudar a suspensão automática (`Auto-suspend timeout cannot be modified for this workspace tier`), então ele fica 24 h ligado após cada uso: **desativar de novo ao terminar** (`spec.disabled`). O endpoint de `production` continua desativado e precisa ser ligado antes da `v1.0.0`.
 
-O Lakebase continua recusando conexão: os endpoints `primary` das branches `dev` e `production` estão com `disabled: true`, e a doc diz que só voltam com esse campo em `false`. O projeto foi alterado em 2026-12-22 04:35Z, 4 segundos depois do último uso; não se sabe quem desativou. Os dois endpoints têm 1 CU fixo e só suspendem após 24 h sem uso (`suspend_timeout_duration: 86400s`), o que pode ter gastado muita cota.
+Feito em dev (cópia pessoal): deploy, job até 2024-06-30, app no ar, `tests/acceptance/test_etapa_5.py` 5 de 5 (Gold = metric view = Lakebase = app) e as 5 perguntas ao Genie certas no SQL e no texto (`tools/ask_genie.py`).
 
-Quando o compute voltar, nesta ordem:
-1. `uv run pytest tests/unit` com o perfil (15 testes de Spark ainda não rodaram; um é novo, o da `customer_summary`).
-2. `tools/bootstrap.py --ci-sp-application-id b07eadda-b551-4eb9-b294-5d5236512dbf` (permissões novas do CI, ADR 0011).
-3. `bundle deploy -t dev`, `bundle run -t dev diario`, `bundle run -t dev consulta` e `tests/acceptance/test_etapa_5.py`. Abrir o dashboard e o app e conferir na tela.
-4. Fazer as 5 perguntas de `semantic/genie.yml` ao Genie e guardar as respostas.
-5. PR, CI, merge e CD. Depois: evidência, guia da etapa 5, README e ADR 0011 como aceito.
-6. Apagar a cópia pessoal de dev (já autorizado, ver abaixo), conferir a cota com `get_quota` e só então criar a tag `v1.0.0`.
+Falta, nesta ordem:
+1. Olhar o dashboard e o app na tela (precisa do login do Marcos no navegador).
+2. `tools/bootstrap.py --ci-sp-application-id b07eadda-b551-4eb9-b294-5d5236512dbf` (permissões novas do CI, ADR 0011), com o ok do Marcos.
+3. PR, CI, merge e CD. Depois: evidência, guia da etapa 5, README e ADR 0011 como aceito.
+4. Apagar a cópia pessoal de dev (já autorizado, ver abaixo), conferir a cota com `get_quota` e só então criar a tag `v1.0.0`.
 
 ## Pendências do Marcos
 - [x] ~~Dar ao service principal `credit-lakehouse-ci` a permissão ASSIGN na governed tag `pii`~~ (feito em 2026-12-20; o CI passou a marcar as colunas)
@@ -36,7 +34,9 @@ Quando o compute voltar, nesta ordem:
 - [x] ~~Autorizar apagar o schema `credit_core` da branch `dev` do Lakebase~~ (autorizado e apagado; o CD recria do zero com a seed)
 - [x] ~~Liberar vagas de Volume no metastore~~ (liberadas 7; o CD em dev criou os 2 Volumes). Atenção: o deploy de prod vai precisar de mais 2
 - [x] ~~Ver se há aviso de cota no workspace~~ (não há, 2026-12-26)
-- [ ] Autorizar reativar o endpoint `dev` do Lakebase, com suspensão mais curta, e rodar o `tools/bootstrap.py` (permissões do CI)
+- [x] ~~Autorizar reativar o endpoint `dev` do Lakebase~~ (autorizado e feito em 2026-12-26)
+- [ ] Autorizar as permissões novas do CI (`tools/bootstrap.py`)
+- [ ] Entrar no Databricks pelo navegador do app, para o Claude conferir o dashboard e o app na tela
 - [ ] Renovar o segredo OAuth do CI antes de vencer (gerado em 2026-12-20, validade de 730 dias)
 
 ## Não confirmado
