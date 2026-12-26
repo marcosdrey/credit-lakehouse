@@ -18,7 +18,7 @@ Saída de `tests/acceptance/test_etapa_5.py` (5 passaram, 0 falharam):
 
 O mesmo teste também conferiu que a consulta **sem mês** devolve junho (e não a soma dos meses), que o produto `provisao_perda_esperada` difere só pelo arredondamento por grupo, e que o CPF do cliente 1 sai mascarado no app.
 
-O teste cobre a **fonte** do dashboard. O desenho dos gráficos não é coberto por ele.
+O teste cobre a **fonte** do dashboard. O desenho foi conferido na tela em 2026-12-26: indicadores de 82,79 mi, 0,69% e 1,28 mi, e o filtro de produto muda os números. A página do app mostrou R$ 82.794.577,68, 0,69%, R$ 1.283.397,96, 1.867 contratos e o CPF do cliente 1 como `*********64`.
 
 ## Evolução pela metric view
 
@@ -34,6 +34,10 @@ O teste cobre a **fonte** do dashboard. O desenho dos gráficos não é coberto 
 ## Job
 
 A execução de 120 dias terminou com sucesso: `OK: 37 verificações, nenhuma violação` em `testes_qualidade`, seguida de `semantica` e `sincronizar_app` (`"acao": "atualizada"`).
+
+## Cópia do CI
+
+O primeiro CD da etapa (execução 52005171111) falhou em `testes_qualidade`: 5.511 diferenças sem motivo, porque faltavam os arquivos mensais no Volume do CI (runbook). A trava impediu que a Gold incompleta chegasse ao dashboard e ao app. Depois de copiar os arquivos e recalcular, as 11 tarefas do job terminaram com sucesso, e toda diferença dos 6 meses tem um motivo conhecido.
 
 ## Respostas do Genie
 

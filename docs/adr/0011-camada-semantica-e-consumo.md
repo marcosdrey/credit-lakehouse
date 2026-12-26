@@ -52,7 +52,7 @@ Consequências:
 
 Confirmado em dev em 2026-12-26: a metric view compila e o `semiadditive: last` devolve só o último mês; o app conecta no Lakebase com a identidade dele; Gold, metric view, Lakebase e app dão os mesmos números (`tests/acceptance/test_etapa_5.py`).
 
-Não confirmado: a aparência dos gráficos do dashboard (falta conferir na tela).
+O dashboard e o app foram conferidos na tela, com os mesmos números; o filtro de produto foi testado pelo Marcos.
 
 Fontes (abertas em 2026-12-25):
 - https://docs.databricks.com/aws/en/uc-semantics/metric-views/yaml-reference

@@ -31,7 +31,9 @@ variables:
   lakebase_catalog:
     description: Read-only Unity Catalog catalog registered from the Lakebase database
   lakebase_schema:
-    description: Postgres schema with the credit core tables
+    description: >-
+      Postgres schema with the credit core tables and the simulated clock. One per deployed
+      copy: the clock and the monthly files (in the copy's own volume) must advance together
     default: credit_core
   ci_service_principal:
     description: Application id of the credit-lakehouse-ci service principal (not a secret)
@@ -65,6 +67,8 @@ targets:
       catalog: credit_dev
       lakebase_branch: dev
       lakebase_catalog: credit_core_dev
+      # A person's own copy. The CD passes credit_core (BUNDLE_VAR_lakebase_schema).
+      lakebase_schema: credit_core_local
 
   prod:
     mode: production
