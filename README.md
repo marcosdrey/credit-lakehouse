@@ -109,7 +109,8 @@ See [`docs/status.md`](docs/status.md); architecture decisions are in [`docs/adr
   row is `FECHADO`, `EXPLICADO` (with the known rule in `motivo`) or `DIVERGENTE` (a failure).
 - **One job**: `ddl → simular → (extrair_lakebase, ingerir_arquivos) → pipeline → gold_incremental
   → testes_qualidade`, with retries, per-task timeouts, a failure e-mail (bundle variable
-  `alert_email`) and a daily schedule that is paused in dev and active in prod.
+  `alert_email`) and a daily schedule, paused to
+  save the Free Edition quota (`schedule_pause_status: UNPAUSED` turns it on in prod).
 - **Quality tests** are generic: `credit_lakehouse.quality` turns every contract into SQL checks
   (schema, non-empty, unique key, required columns, the contract rules). The job runs them in
   `testes_qualidade`; `tests/data_quality` runs them on the published tables.

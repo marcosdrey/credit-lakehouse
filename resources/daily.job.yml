@@ -4,8 +4,8 @@
 #           etiquetar_pii)
 # Every task is idempotent, so retrying or repairing a run never duplicates data
 # (proved by tests/acceptance/test_etapa_3.py).
-# The schedule is paused in dev (variable schedule_pause_status, and development mode
-# pauses schedules anyway) and active only in prod.
+# The schedule is paused by default (variable schedule_pause_status) to save the Free
+# Edition quota: run it on demand with `databricks bundle run` or `jobs run-now`.
 # Docs: https://docs.databricks.com/aws/en/dev-tools/bundles/job-task-types
 #       https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes
 #       https://docs.databricks.com/aws/en/jobs/repair-job-failures

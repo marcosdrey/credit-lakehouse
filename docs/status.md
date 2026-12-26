@@ -10,20 +10,21 @@
 | 5. Semântica e consumo | validada em dev; falta a `v1.0.0` em prod | #13, #14 | docs/guia/etapa-5.md |
 
 ## Onde paramos
-Etapa 5, 2026-12-26: código na `main` (#13), "Pronto quando" provado em dev (`docs/evidencias/etapa-5.md`), dashboard e app conferidos na tela. O primeiro CD da etapa falhou na reconciliação, porque a cópia pessoal avançou o relógio que dividia com o CI (runbook). A cópia do CI foi corrigida e recalculada com sucesso; o #14 separa os dois bancos e repete o CD.
+Etapa 5, 2026-12-26: tudo na `main` e provado em dev (#13, #14; CD 52008849364 com os testes de aceite 4 e 5 verdes). A cópia pessoal de dev foi apagada. Falta a `v1.0.0`.
+
+Decisão do Marcos em 2026-12-26: em prod o job fica **pausado** e roda sob demanda, para poupar a cota.
 
 Falta, nesta ordem:
-1. CD do #14 verde, com `test_etapa_4` e `test_etapa_5` rodando como service principal.
-2. Apagar a cópia pessoal de dev (já autorizado) e conferir a cota com `get_quota`. O `bundle destroy` não apaga o Genie Agent nem a synced table: apagar à parte.
-3. Reativar o endpoint `production` do Lakebase (`spec.disabled`), com o ok do Marcos.
-4. Tag `v1.0.0`, aprovação do Marcos no GitHub, primeira execução do job em prod.
-5. Desativar o endpoint `dev` do Lakebase: na Free Edition ele fica 24 h ligado após cada uso, e o tempo não pode ser mudado. O CI e o CD precisam dele ligado.
+1. Conferir a cota de tabelas (`get_quota`): prod precisa de cerca de 63 vagas.
+2. Ligar o endpoint `production` do Lakebase (autorizado), criar a tag `v1.0.0` e o Marcos aprovar no GitHub.
+3. Rodar o job de prod uma vez e conferir os números.
+4. Desligar os endpoints `dev` e `production` do Lakebase (`spec.disabled`). O CI e o CD precisam do `dev` ligado.
 
 ## Pendências do Marcos
 - [x] ~~Dar ao service principal `credit-lakehouse-ci` a permissão ASSIGN na governed tag `pii`~~ (feito em 2026-12-20; o CI passou a marcar as colunas)
 - [x] ~~Liberar vagas na cota de 500 tabelas~~ (autorizado e apagado o sandbox local em 2026-12-20; `get_quota` confirmou 446/500 em 2026-12-21). Os 7 `tmp_accept_*` do catálogo espelho `credit_core_dev` (42 vagas) não podem ser apagados: o catálogo é somente leitura. Se a cota apertar de novo, só apagar projetos antigos da conta resolve
 - [x] ~~Gravar o e-mail dos alertas como variável do GitHub (`ALERT_EMAIL`)~~ (gravado em 2026-12-20; conferido em 2026-12-25)
-- [x] Apagar a cópia pessoal de dev: **autorizado pelo Marcos em 2026-12-25, ainda não apagada**. Fazer depois de validar a etapa 5 nela e antes da `v1.0.0` (`databricks bundle destroy -t dev`, schemas `dev_marcos_andrey_2838_*`, 60 tabelas). Prod precisa de cerca de 63 tabelas, e só há 53 vagas (447/500 em 2026-12-25). A cópia do CI (`dev_credit_lakehouse_ci_*`) continua
+- [x] Apagar a cópia pessoal de dev: **autorizado pelo Marcos em 2026-12-25 e feito em 2026-12-26**. Fazer depois de validar a etapa 5 nela e antes da `v1.0.0` (`databricks bundle destroy -t dev`, schemas `dev_marcos_andrey_2838_*`, 60 tabelas). Prod precisa de cerca de 63 tabelas, e só há 53 vagas (447/500 em 2026-12-25). A cópia do CI (`dev_credit_lakehouse_ci_*`) continua
 - [x] ~~Liberar vagas na cota de 500 tabelas do metastore~~ (autorizado e apagados os 7 schemas `tmp_accept_*`; a contagem caiu de 504 para 337). Atenção: as etapas 4 e 5 e o deploy de prod vão criar mais tabelas; se a cota apertar de novo, apagar projetos antigos da conta
 - [x] Atualizar a CLI do Databricks para 1.x (`winget upgrade Databricks.DatabricksCLI`)
 - [x] Login com o perfil do projeto (`databricks auth login --profile credit-lakehouse`)
