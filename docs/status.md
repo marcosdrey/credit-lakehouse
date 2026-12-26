@@ -12,6 +12,8 @@
 ## Onde paramos
 Etapa 5, 2026-12-25: o código está na branch `etapa-5/semantica-e-consumo`, sem PR, porque todo o compute da conta está bloqueado (`DENY_NEW_AND_EXISTING_RESOURCES`; provável cota estourada, ver runbook). Passam os testes unitários sem Spark (165), o ruff e o `bundle validate -t dev`. Nada foi executado no Databricks.
 
+Reconferido em 2026-12-26: serverless, SQL warehouse e Lakebase continuam bloqueados. A última execução de job foi em 2026-12-21, nenhum agendamento está ativo e não há app nem endpoint ligado. Por isso, a hipótese mais provável é o bloqueio "pelo resto do mês" que a doc prevê para casos extremos (volta em janeiro), mas **não está confirmado**: a doc não informa horário de reset nem onde ver o consumo. A doc também diz que verificar a identidade pelo LinkedIn (botão "Verify identity" no topo do workspace) aumenta alguns limites, sem dizer se inclui o de compute. Fonte: https://docs.databricks.com/aws/en/getting-started/free-edition-limitations
+
 Quando o compute voltar, nesta ordem:
 1. `uv run pytest tests/unit` com o perfil (15 testes de Spark ainda não rodaram; um é novo, o da `customer_summary`).
 2. `tools/bootstrap.py --ci-sp-application-id b07eadda-b551-4eb9-b294-5d5236512dbf` (permissões novas do CI, ADR 0011).
@@ -31,6 +33,7 @@ Quando o compute voltar, nesta ordem:
 - [x] Gerar o segredo OAuth do service principal `credit-lakehouse-ci` e gravar `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET` com `gh secret set`
 - [x] ~~Autorizar apagar o schema `credit_core` da branch `dev` do Lakebase~~ (autorizado e apagado; o CD recria do zero com a seed)
 - [x] ~~Liberar vagas de Volume no metastore~~ (liberadas 7; o CD em dev criou os 2 Volumes). Atenção: o deploy de prod vai precisar de mais 2
+- [ ] Abrir o workspace, ver se há aviso de cota e, se quiser, usar o botão "Verify identity" (LinkedIn): pode aumentar limites, sem garantia de liberar o compute
 - [ ] Renovar o segredo OAuth do CI antes de vencer (gerado em 2026-12-20, validade de 730 dias)
 
 ## Não confirmado
