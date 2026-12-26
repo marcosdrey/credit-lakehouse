@@ -13,7 +13,7 @@ What it creates:
 - Unity Catalog catalogs ``credit_dev`` and ``credit_prod``;
 - read-only UC catalogs ``credit_core_dev`` / ``credit_core_prod`` registered from
   the Lakebase database of each branch;
-- grants for the CI service principal (stage 5, ADR 0011: also CREATE on the registered
+- grants for the CI service principal (stage 5, ADR 0011: also CREATE SCHEMA on the registered
   Lakebase catalogs and CAN MANAGE on the project, for the synced table and the app);
 - (stage 4, ADR 0010) account groups ``analistas`` and ``engenharia`` (the person
   running this script joins ``engenharia``), the governed tag ``pii`` and the catalog
@@ -233,8 +233,10 @@ def main() -> None:
         sql(
             w,
             warehouse,
-            # CREATE: the sincronizar_app task creates the synced table there (ADR 0011)
-            "GRANT USE CATALOG, USE SCHEMA, SELECT, CREATE SCHEMA, CREATE TABLE "
+            # The sincronizar_app task creates the schema and, as its owner, the synced
+            # table (ADR 0011). CREATE TABLE is refused on a Lakebase catalog
+            # (PRIVILEGE_NOT_APPLICABLE_TO_ENTITY, seen on 2026-12-26).
+            "GRANT USE CATALOG, USE SCHEMA, SELECT, CREATE SCHEMA "
             f"ON CATALOG {lakebase_catalog} TO `{sp}`",
         )
     log("done")

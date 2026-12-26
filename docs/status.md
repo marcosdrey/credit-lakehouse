@@ -35,7 +35,7 @@ Falta, nesta ordem:
 - [x] ~~Liberar vagas de Volume no metastore~~ (liberadas 7; o CD em dev criou os 2 Volumes). Atenção: o deploy de prod vai precisar de mais 2
 - [x] ~~Ver se há aviso de cota no workspace~~ (não há, 2026-12-26)
 - [x] ~~Autorizar reativar o endpoint `dev` do Lakebase~~ (autorizado e feito em 2026-12-26)
-- [ ] Autorizar as permissões novas do CI (`tools/bootstrap.py`)
+- [x] ~~Autorizar as permissões novas do CI (`tools/bootstrap.py`)~~ (autorizado e aplicado em 2026-12-26)
 - [ ] Entrar no Databricks pelo navegador do app, para o Claude conferir o dashboard e o app na tela
 - [ ] Renovar o segredo OAuth do CI antes de vencer (gerado em 2026-12-20, validade de 730 dias)
 

@@ -1,6 +1,6 @@
 # 0011. Camada semântica e consumo
 
-Status: proposto (falta validar em dev; ver "Não confirmado")
+Status: aceito (validado em dev em 2026-12-26)
 
 Contexto: dashboard, Genie e app precisam mostrar os mesmos números da Gold. O app lê do Lakebase, onde as máscaras e os filtros do Unity Catalog não valem. Um ambiente novo só tem Gold depois da primeira execução do job, e o `bundle deploy` roda antes dela.
 
@@ -48,12 +48,11 @@ A definição do dashboard fica dentro do YAML, e não num `.lvdash.json`, porqu
 Consequências:
 - Fica fácil: mudar uma fórmula num lugar só; criar um ambiente do zero com um deploy e uma execução.
 - Fica difícil: o Genie e a synced table não aparecem no `bundle summary` e não são apagados pelo `bundle destroy`.
-- O service principal do CI passa a ter `CREATE SCHEMA` e `CREATE TABLE` nos catálogos do Lakebase e `CAN MANAGE` no projeto do Lakebase, que a doc exige para ligar um banco a um app (`tools/bootstrap.py`).
+- O service principal do CI passa a ter `CREATE SCHEMA` nos catálogos do Lakebase e `CAN MANAGE` no projeto do Lakebase, que a doc exige para ligar um banco a um app (`tools/bootstrap.py`). `CREATE TABLE` no catálogo do Lakebase é recusado (`PRIVILEGE_NOT_APPLICABLE_TO_ENTITY`); basta o `CREATE SCHEMA`, porque quem cria o schema é dono dele.
 
-Não confirmado (o compute da conta estava bloqueado em 2026-12-25):
-- a metric view compilar e o `semiadditive: last` dar o resultado esperado com três joins;
-- o dashboard desenhar os gráficos (a API aceitou a definição sem alterar nada);
-- o app conectar no Lakebase com a identidade dele.
+Confirmado em dev em 2026-12-26: a metric view compila e o `semiadditive: last` devolve só o último mês; o app conecta no Lakebase com a identidade dele; Gold, metric view, Lakebase e app dão os mesmos números (`tests/acceptance/test_etapa_5.py`).
+
+Não confirmado: a aparência dos gráficos do dashboard (falta conferir na tela).
 
 Fontes (abertas em 2026-12-25):
 - https://docs.databricks.com/aws/en/uc-semantics/metric-views/yaml-reference
